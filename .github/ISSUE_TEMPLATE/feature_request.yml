@@ -1,0 +1,24 @@
+name: 功能建议 / 文案改进 (Feature or UX Idea)
+description: 提新规则想法、小白易懂度改进或使用痛点 / Suggest a new check, clearer wording, or UX improvement.
+title: "[Idea] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你遇到了什么痛点？/ What problem are you trying to solve?
+      placeholder: 例如：我用 XX 工具管理 AI 笔记，经常遇到…… / 页面上 XX 按钮第一眼没看懂……
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: 你希望怎么改进？/ Proposed improvement
+      placeholder: 简单说说你觉得最顺手的样子。
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: 补充说明（可选）/ Additional context (optional)
+      placeholder: 常用工具（Claude Code / Cursor / Obsidian / 网页 AI 等）或截图。

@@ -1,0 +1,53 @@
+name: Bug 报告 / 规则误报 (Bug or False Positive)
+description: 反馈网页异常、命令行报错，或某条规则判断不准 / Report a bug or rule false positive.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！**请勿粘贴包含隐私、密钥或敏感项目信息的真实笔记**，把相关片段脱敏成 3-10 行最小示例即可。
+        Thanks for reporting! **Never paste private or sensitive notes** — use a small sanitized excerpt instead.
+  - type: dropdown
+    id: surface
+    attributes:
+      label: 出现位置 / Where did this happen?
+      options:
+        - 在线网页版 (Web Inspector)
+        - 本地命令行 (memory_lint.py / memory_lint.cmd)
+        - 两边都有 (Both)
+    validations:
+      required: true
+  - type: dropdown
+    id: rule
+    attributes:
+      label: 涉及规则（可选）/ Related rule (optional)
+      options:
+        - 与具体规则无关 / General UI or CLI
+        - MH001 (混进待办 / Status leakage)
+        - MH002 (乱打补丁 / Append-only patches)
+        - MH003 (废跳转页 / Redirect stub)
+        - MH004 (笔记太长 / Oversized context)
+        - MH005 (没标日期 / Verification date)
+        - MH006 (失效链接 / Broken relative link)
+        - MH007 (规则撞车 / Duplicate rule heading)
+  - type: textarea
+    id: sample
+    attributes:
+      label: 脱敏复现片段 / Minimal sanitized sample
+      description: 贴上能触发问题的几行 Markdown，或说明你点了哪一步。
+      placeholder: |
+        例如：
+        核对日期：2026-12-10
+        ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 实际结果 vs 期望结果 / Actual vs Expected
+      placeholder: |
+        实际：触发了 MH00x / 界面显示异常...
+        期望：不该报错 / 应该提示...
+    validations:
+      required: true

@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 在线 AI 记忆体检网页 / Live Web Inspector
+    url: https://elaistra.github.io/memory-hygiene/
+    about: 100% 浏览器本地离线运行，零数据上传 / 100% local browser scanner, zero uploads.
