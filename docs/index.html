@@ -625,130 +625,130 @@ html[lang=zh] .mast h1 { letter-spacing: .005em; }
     "MH001": {
       "title": [
         "Status leakage",
-        "长期记忆混入任务状态"
+        "长期设定里混进了临时待办"
       ],
       "fix": [
         "Move the task to a status or to-do note. Keep the durable decision here.",
-        "把任务移到状态或待办笔记，这里只保留长期有效的决定。"
+        "把临时待办移到单独的进度/待办笔记里，长期记忆只留一直有效的决定。"
       ]
     },
     "MH002": {
       "title": [
         "Append-only patches",
-        "追加补丁堆积"
+        "改规则没改原文，一直在后面打补丁"
       ],
       "fix": [
         "Rewrite the original passage with the current rule. Keep its history in a changelog.",
-        "把现行规则写回原段落，将变更历史移到更新日志。"
+        "把最新说法直接改写进原来的段落，旧记录挪到单独的更新日志里，别让 AI 新旧打架。"
       ]
     },
     "MH003": {
       "title": [
         "Redirect stub",
-        "迁移后遗留的空指针"
+        "只剩“已搬走”的空跳转笔记"
       ],
       "fix": [
         "Update incoming links to the destination, then retire the stub.",
-        "将引用改到新位置，确认后移除占位笔记。"
+        "把其他笔记里的链接改到新位置，确认没地方再引用后删掉这篇空笔记。"
       ]
     },
     "MH004": {
       "title": [
         "Oversized context",
-        "上下文文件过大"
+        "单篇笔记太长，AI 容易看漏重点"
       ],
       "fix": [
         "Split independent topics into focused notes and link them from a short index.",
-        "按独立主题拆分笔记，并用简短索引链接到各篇。"
+        "按不同主题拆成几篇短笔记，留一页简短目录分别链接过去。"
       ]
     },
     "MH005": {
       "title": [
         "Verification date",
-        "核对日期缺失或过期"
+        "没写核对日期，或信息已经过期"
       ],
       "fix": [
         "Check the source, then record the actual verification date and a suitable TTL.",
-        "查证原始来源，再写下实际核对日期及合适的有效期。"
+        "确认内容现在还对不对，补上核对日期和有效期，免得 AI 拿着过期信息胡说。"
       ]
     },
     "MH006": {
       "title": [
         "Broken relative link",
-        "本地相对链接失效"
+        "笔记里引用的文件找不到了"
       ],
       "fix": [
         "Correct the relative path or include its target in the scanned tree.",
-        "修正相对路径，或将目标文件纳入扫描目录。"
+        "检查文件名和路径有没有改过，修好链接，或把被引用的文件放进这次检查的文件夹里。"
       ]
     },
     "MH007": {
       "title": [
         "Duplicate rule heading",
-        "规则标题重复"
+        "两条规则撞了同一个标题"
       ],
       "fix": [
         "Compare the two sections. Merge shared rules or give distinct rules specific titles.",
-        "对照两处内容，合并共同规则，或给不同规则起更具体的标题。"
+        "对照这两处有没有写冲突：相同就合二为一，不同就起更具体的名字区分开。"
       ]
     }
   },
   "messages": {
     "task": [
       "An open task appears in long-term instructions.",
-      "长期指令中出现未完成的任务。"
+      "长期设定里出现了还没做完的待办任务。"
     ],
     "status": [
       "This line records work in progress.",
-      "这行记录了会随进度变化的状态。"
+      "这行写了会随时变动的进度状态（如待验收、进行中）。"
     ],
     "patch": [
       "An update block appends a revision to the note.",
-      "这段更新将修订追加在笔记里。"
+      "这里在原文后面追加了“更新/补充说明”，新旧规则容易打架。"
     ],
     "strike": [
       "Multiple struck-out passages retain superseded text.",
-      "多处删除线保留了已失效的内容。"
+      "多处用删除线留着旧内容，容易干扰 AI 判断。"
     ],
     "stub": [
       "This short note redirects to a new location.",
-      "这篇短笔记指向了迁移后的位置。"
+      "这篇短笔记只写着“已迁移/搬到了”，内容已经不在本页。"
     ],
     "bytes": [
       "{size} UTF-8 bytes (≈{tokens} tokens), above the {limit}-byte limit.",
-      "共 {size} 个 UTF-8 字节（约 {tokens} 个 token），超过 {limit} 字节阈值。"
+      "这篇笔记体积达 {size} 字节（约 {tokens} 个 token），超过建议的 {limit} 字节上限。"
     ],
     "missing": [
       "This note has no verification date.",
-      "这篇笔记缺少核对日期。"
+      "这篇笔记没标核对日期，AI 分不清内容新不新。"
     ],
     "expired": [
       "Last checked {date}, {age} days ago (TTL {ttl} days).",
-      "上次核对为 {date}，距今 {age} 天，有效期为 {ttl} 天。"
+      "上次核对是 {date}（已过 {age} 天），超过 {ttl} 天有效期，可能已经过时。"
     ],
     "invalid": [
       "{date} is not a valid calendar date.",
-      "{date} 不是有效的日历日期。"
+      "{date} 不是合法的日期。"
     ],
     "format": [
       "The verification field needs a date in YYYY-MM-DD format.",
-      "已有核对日期字段，请核实并填入 YYYY-MM-DD 格式的日期。"
+      "写了核对日期字段，但请按 YYYY-MM-DD（如 2026-12-10）填好具体日期。"
     ],
     "future": [
       "{date} is later than the scan date.",
-      "{date} 晚于扫描日期。"
+      "{date} 晚于今天的检查日期。"
     ],
     "link": [
       "Target missing or outside the scan root: {target}",
-      "目标缺失或超出扫描根目录：{target}"
+      "链接指向的文件不存在，或不在本次选择的文件夹内：{target}"
     ],
     "selection": [
       "Target unavailable in the selected files: {target}",
-      "所选文件中找不到目标：{target}"
+      "在已选文件里找不到这个目标：{target}"
     ],
     "heading": [
       "First occurrence at {source}, line {line_ref}.",
-      "首次出现于 {source} 第 {line_ref} 行。"
+      "相同标题第一次出现在 {source} 第 {line_ref} 行。"
     ]
   },
   "prompt": {
@@ -1186,53 +1186,53 @@ async function droppedSelection(handlePromises, entries, loose) {
 "use strict";
 const $ = id => document.getElementById(id);
 const ui = {
-  localOnly: ["LOCAL ONLY", "仅本地运行"], zeroBytes: ["0 B uploaded", "上传 0 B"],
-  bankTitle: ["Rule channels", "规则通道"], bankHint: ["Counts show rule hits. Select a channel to filter.", "数字为命中次数，点选通道可筛选结果。"],
-  channelPass: ["Pass", "通过"],
-  workspace: ["Workspace", "工作区"], scanner: ["Scanner", "扫描器"], templateNav: ["4-rule template", "四条规则模板"], guideNav: ["Quick guide", "使用说明"],
-  guideTitle: ["Quick guide", "使用说明"],
-  guideLead: ["Inspect local AI instructions and memory notes in three steps, without uploading any files.",
-    "三步给本地 AI 记忆与规则库做体检，全程在浏览器离线完成，不上传任何笔记。"],
-  guideS1Title: ["Drop a folder or paste a note", "拖入文件夹，或直接粘贴单篇笔记"],
-  guideS1Desc: ["Choose your project root, memory folder, or a single Markdown file. Smart scope checks instruction and memory notes only, so large repositories stay fast and everything runs 100% locally.",
-    "直接拖入项目根目录、AI 规则目录或单篇 Markdown 即可。默认「智能范围」只扫描记忆笔记、指令文件和含核对日期的文档，不怕拖大目录卡顿；要扫整个知识库再打开「扫描全部 Markdown」。"],
-  guideS2Title: ["Read the 7 rule channels", "看顶部七通道灯柱，直定位病灶"],
-  guideS2Desc: ["Each MH001–MH007 channel shows its hit count and severity lamp (red error, amber warning, green pass). Click any channel to filter findings to that rule.",
-    "顶部 MH001–MH007 通道直接标出命中次数与状态灯（红为错误、琥珀为警告、绿为通过）。点任意通道即可联动筛选下方明细，再点一次取消筛选。"],
-  guideS3Title: ["Copy the AI fix prompt and prevent drift", "复制修复指令交给 AI 改，并装上四条防蠢规则"],
-  guideS3Desc: ["Click “Copy AI Fix Prompt” and paste it into Claude, Codex, Cursor, or your AI assistant to fix line by line. For missing dates only, use “Stamp Missing Dates”, and add the 4-rule template to keep notes clean.",
-    "点「一键复制 AI 修复指令」，粘贴回 Claude / Codex / Cursor 等常用 AI 对话框即可让它按行修复；纯缺核对日期的笔记点「安全补齐核对日期」直接补戳。修完把「四条规则模板」放进长期规则文件，以后不再越用越蠢。"],
-  guideTip: ["Use “Load demo sample” anytime to restore the example workspace.", "想重新看演示效果，随时点「加载演示样例」即可恢复。"],
-  guideToTemplate: ["Open 4-rule template", "查看四条规则模板"],
+  localOnly: ["LOCAL ONLY", "仅本地运行"], zeroBytes: ["0 B uploaded", "不上传任何内容"],
+  bankTitle: ["7 health checks", "7 项体检指标"], bankHint: ["Click any card to filter findings below.", "红灯=直接误导 AI，黄灯=容易让 AI 变蠢，点任意一项只看该类问题。"],
+  channelPass: ["Pass", "正常"],
+  workspace: ["Workspace", "工作区"], scanner: ["Scanner", "开始体检"], templateNav: ["4-rule template", "防蠢规则模板"], guideNav: ["Quick guide", "怎么用"],
+  guideTitle: ["How this works in 30 seconds", "30 秒看懂怎么用"],
+  guideLead: ["Why does AI get dumber over time? Old tasks, conflicting patches, and broken links pile up in your notes. This page checks them locally in your browser without uploading anything.",
+    "为什么给 AI 喂的笔记越多，它反而越用越蠢？因为里面混进了过期任务、新旧打架的规则和找不到的文件链接。这个网页就像体检表，全程在你电脑里离线检查，不上传任何内容。"],
+  guideS1Title: ["Put your AI notes or rules in", "把你的 AI 设定或笔记放进来"],
+  guideS1Desc: ["Drop your project or notes folder (e.g. Cursor, Claude Code, Obsidian). No local folder because you use web ChatGPT / Claude? Switch to “Paste text directly” and paste your instructions or notes.",
+    "用 Cursor / Claude Code / Obsidian 等本地工具，直接拖入文件夹或规则文件；只用网页版 ChatGPT / 豆包 / DeepSeek 没有文件夹？点「直接粘贴文字」，把你常发给 AI 的设定或笔记粘进去一样能查。"],
+  guideS2Title: ["Read the 7 health checks", "看懂 7 个指标灯，知道错在哪"],
+  guideS2Desc: ["Red means issues that directly mislead AI (broken links, open tasks, redirect stubs); amber means drift risks (oversized notes, append-only patches, missing dates, duplicate titles). Click any card to filter.",
+    "红灯表示会直接误导 AI（比如失效链接、混进待办、废跳转页），黄灯表示容易让 AI 犯糊涂（笔记太长、乱打补丁、没标日期、规则撞车）。点任意灯柱即可只看该类问题，再点一次取消。"],
+  guideS3Title: ["Let AI fix them automatically", "一键让 AI 自己修好，不用手动苦改"],
+  guideS3Desc: ["Click “Copy AI Fix Prompt” and paste it into your AI chat so it repairs each issue line by line. For missing dates only, use “Add missing dates”, and copy the 4-rule template to keep notes clean.",
+    "点「一键复制 AI 修复指令」，粘贴回你常用的 AI 对话框，它就会照着体检单帮你逐条改干净；只缺核对日期的笔记点「补写核对日期」就能自动加上。修完顺手复制右下角的「防蠢规则模板」放进长期设定里。"],
+  guideTip: ["The page opens with sample notes so you can preview first. Click “Load sample” anytime to restore it.", "刚打开展示的是演示笔记，换成你的文件就会重新打分；随时点「加载演示样例」可恢复演示。"],
+  guideToTemplate: ["Open 4-rule template", "查看防蠢规则模板"],
   toLight: ["Switch to light theme", "切换到浅色主题"], toDark: ["Switch to dark theme", "切换到深色主题"],
-  title: ["Memory inspector", "记忆体检"], intro: ["Find stale facts, broken pointers and task updates in your AI instructions and notes.",
-    "检查 AI 指令与笔记中的过期事实、失效链接，以及混入长期记忆的任务进度。"],
-  privacy: ["100% Local Browser Processing · Zero Data Uploaded", "100% 本地浏览器运行 · 绝不上传任何笔记"],
-  input: ["Scan input", "扫描输入"], inputMode: ["Input mode", "输入方式"], filesTab: ["Files & folders", "文件与文件夹"],
-  pasteTab: ["Paste Markdown", "粘贴 Markdown"], demo: ["Load demo sample", "加载演示样例"],
-  drop: ["Drop a folder or memory files here", "将文件夹或记忆文件拖到这里"], folder: ["Choose folder", "选择文件夹"],
-  files: ["Choose files", "选择文件"], allMd: ["Scan all .md files", "扫描全部 Markdown"],
-  smart: ["Smart scope checks memory notes, instruction files and dated Markdown.", "智能范围扫描记忆笔记、指令文件和含核对日期的 Markdown。"],
-  vault: ["All Markdown is in scope, including project documentation.", "包含所有 Markdown 文件及常规项目文档。"],
-  score: ["Hygiene score", "健康评分"], scanned: ["Files scanned", "已扫描文件"], errors: ["Errors", "错误"], warnings: ["Warnings", "警告"],
-  scoreHelp: ["Average file score. Each file starts at 100. Errors cost 15 points and warnings cost 5.",
-    "取各文件的平均分。每个文件初始 100 分，每个错误扣 15 分，每个警告扣 5 分。"],
-  findings: ["Findings", "检查结果"], export: ["Export Markdown report", "导出 Markdown 报告"], filter: ["Filter by rule", "按规则筛选"],
-  copyPrompt: ["Copy AI Fix Prompt", "一键复制 AI 修复指令"], previewPrompt: ["Preview Fix Prompt", "预览修复指令"],
-  stampDates: ["Stamp Missing Dates", "安全补齐核对日期"], copyNote: ["Copy", "复制"], downloadNote: ["Download .md", "下载 .md"],
-  dateHelp: ["Use the stamp for notes you verified on the scan date. Copy or download each reviewed note.",
-    "请确认你已在扫描当天核对笔记内容，再逐篇复制或下载补齐日期的版本。"],
-  more: ["Show more findings", "加载更多结果"], all: ["All", "全部"], error: ["Error", "错误"], warn: ["Warning", "警告"],
-  fix: ["Fix", "改进"], templateTitle: ["4-rule memory hygiene template", "四条记忆卫生规则模板"], close: ["Close", "关闭"],
-  copy: ["Copy template", "复制模板"], copied: ["Copied", "已复制"], manual: ["Text selected. Use your copy shortcut.", "已选中文本，请使用复制快捷键。"],
-  sample: ["Demo sample", "演示样例"], selection: ["Selected files", "所选文件"], single: ["Selected file", "所选文件"], paste: ["Pasted text", "粘贴的文本"],
-  pasteHint: ["Paste a note here. Findings update as you type.", "在这里粘贴笔记，输入时自动更新检查结果。"],
-  folderLinks: ["Relative links are checked against the folder tree.", "已在文件夹目录树内核对相对链接。"],
-  selectionLinks: ["Links use the selected filenames as one folder. Choose a folder to preserve nested paths.",
-    "按同一目录中的所选文件名核对链接。选择文件夹可保留子目录结构。"],
-  noLinks: ["Choose a folder or multiple files to check relative links.", "选择文件夹或多个文件即可检查相对链接。"],
-  noNotes: ["No matching notes. Enable “Scan all .md files” to check a Markdown vault.", "没有匹配的笔记。开启「扫描全部 Markdown」可检查整个知识库。"],
-  enter: ["Paste a memory note to see its findings.", "粘贴一篇记忆笔记即可查看检查结果。"],
+  title: ["AI Memory Inspector", "AI 记忆体检"], intro: ["Why does your AI get dumber as notes pile up? Drop your notes folder or paste text to spot 7 common memory problems and copy a 1-click AI fix prompt.",
+    "给 AI 喂的笔记越堆越多，它却越用越蠢？拖入文件夹或直接粘贴文字，自动揪出让 AI 犯糊涂的 7 类毛病，一键复制指令让 AI 自己修好。"],
+  privacy: ["100% Local Browser Processing · Zero Data Uploaded", "100% 本地浏览器离线运行，不上传任何笔记"],
+  input: ["Put your notes here", "放入你的 AI 笔记或设定"], inputMode: ["Input mode", "输入方式"], filesTab: ["Files & folders", "拖入文件 / 文件夹"],
+  pasteTab: ["Paste text directly", "直接粘贴文字"], demo: ["Load sample", "加载演示样例"],
+  drop: ["Drop a notes folder here (or switch to Paste text)", "把 AI 笔记文件夹拖到这里（没文件夹？点上方「直接粘贴文字」）"], folder: ["Choose folder", "选择文件夹"],
+  files: ["Choose files", "选择文件"], allMd: ["Check all .md notes in folder", "检查文件夹里全部笔记（.md）"],
+  smart: ["Checks common AI memory & rule files by default so big folders stay fast.", "默认只查常见 AI 记忆与规则文件，拖大文件夹也不卡；想查整个笔记库请打开此开关。"],
+  vault: ["Checking every .md note inside the selected folder.", "已开启：检查所选文件夹里的全部 .md 笔记文件。"],
+  score: ["AI memory health score", "AI 记忆健康分"], scanned: ["Notes checked", "已检查笔记"], errors: ["Errors", "严重问题"], warnings: ["Warnings", "隐患提示"],
+  scoreHelp: ["Starts at 100 per note (-15 per error, -5 per warning). Opens with sample notes; drop yours to rescore.",
+    "每篇满分 100：严重问题扣 15 分，隐患扣 5 分。初始展示演示笔记，换入你的文件即自动重算。"],
+  findings: ["Problems found", "揪出的问题"], export: ["Export report (.md)", "导出体检报告"], filter: ["Filter by check", "按问题类型筛选"],
+  copyPrompt: ["Copy AI Fix Prompt", "一键复制 AI 修复指令"], previewPrompt: ["Preview fix prompt", "预览修复指令"],
+  stampDates: ["Add missing dates", "补写核对日期"], copyNote: ["Copy", "复制"], downloadNote: ["Download .md", "下载文件"],
+  dateHelp: ["Confirm each note is still accurate today, then copy or download the dated version.",
+    "确认下面这些笔记今天仍然准确，再逐篇复制或下载自动加上今天日期的版本。"],
+  more: ["Show more findings", "展开更多问题"], all: ["All", "全部"], error: ["Error", "严重"], warn: ["Warning", "隐患"],
+  fix: ["How to fix", "怎么改"], templateTitle: ["4-rule template to keep AI smart", "四条 AI 记忆防蠢规则模板"], close: ["Close", "关闭"],
+  copy: ["Copy template", "复制模板"], copied: ["Copied", "已复制"], manual: ["Text selected. Use your copy shortcut.", "已选中文本，请按 Ctrl+C 复制。"],
+  sample: ["Demo sample", "当前：演示样例"], selection: ["Selected files", "当前：所选文件"], single: ["Selected file", "当前：所选文件"], paste: ["Pasted text", "当前：粘贴的文字"],
+  pasteHint: ["Paste your AI instructions, prompts, or memory notes here. Results update automatically.", "把你发给 AI 的长期设定、提示词或笔记粘到这里，下面会自动出体检结果。"],
+  folderLinks: ["Checked internal links across all files in this folder.", "已核对文件夹内笔记之间的相互引用链接。"],
+  selectionLinks: ["Links checked within the selected files only. Choose a folder to verify nested paths.",
+    "仅在本次选中的文件之间核对链接；选整个文件夹可核对子目录里的链接。"],
+  noLinks: ["Choose a folder or multiple files to check broken links between notes.", "拖入文件夹或选多个文件，才能顺便检查笔记之间的失效链接。"],
+  noNotes: ["No AI memory notes found here. Turn on “Check all .md notes” to scan everything.", "没找到常见 AI 记忆文件。打开「检查文件夹里全部笔记（.md）」即可检查整个目录。"],
+  enter: ["Paste your AI notes or rules above to see the check results.", "把你的 AI 设定或笔记粘到上面，这里会立刻显示检查结果。"],
   clean: ["No findings. All applicable checks passed.", "未发现问题，所有适用检查均已通过。"],
   noFilter: ["No findings for this rule.", "这条规则没有发现问题。"],
   loading: ["Reading local files…", "正在读取本地文件…"], invalid: ["Cannot read this file as UTF-8", "无法按 UTF-8 读取此文件"],
@@ -1438,8 +1438,8 @@ const filterButtons = ["all", ...Object.keys(policy.rules)].map(id => {
 $("filters").append(...filterButtons);
 // Short labels follow the IDs in the embedded policy. Totals always describe the entire scan.
 const channelTags = {
-  MH001: ["Tasks", "待办"], MH002: ["Patch", "补丁"], MH003: ["Stub", "迁移"],
-  MH004: ["Size", "体量"], MH005: ["Date", "日期"], MH006: ["Link", "死链"], MH007: ["Dup", "重题"]
+  MH001: ["Tasks", "混进待办"], MH002: ["Patches", "乱打补丁"], MH003: ["Stubs", "废跳转页"],
+  MH004: ["Too long", "笔记太长"], MH005: ["No date", "没标日期"], MH006: ["Dead link", "失效链接"], MH007: ["Dup title", "规则撞车"]
 };
 const channels = new Map();
 for (const id of Object.keys(policy.rules)) {
