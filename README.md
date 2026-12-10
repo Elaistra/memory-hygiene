@@ -24,6 +24,23 @@ python memory_lint.py . --ignore-dir archive,cold,.git,node_modules,vendor --no-
 
 On Windows, drop a file or directory on `memory_lint.cmd` or call it from a terminal with the same arguments. The wrapper checks `py -3` and then `python` on PATH. Set `MEMORY_LINT_PYTHON` to a Python executable to select it explicitly. [Windows launcher](memory_lint.cmd)
 
+## v1.1 fixes / 扫描后修复
+
+**One-click AI Fix Prompt.** In Findings, open **Preview Fix Prompt** or choose **Copy AI Fix Prompt**. Paste the Markdown into Claude Code, Codex, Cursor or Antigravity. It groups every finding by file and includes the source lines, suggested edits and safeguards. The CLI can print the same prompt or save it to a file. Use `--lang zh` for Chinese. Folder scans skip exported prompts and reports.
+
+**一键复制 AI 修复指令。** 在检查结果中可以先预览，再复制到 AI 编程工具。指令涵盖本次扫描的全部问题，即使页面上只筛选了一条规则。
+
+```sh
+python memory_lint.py ./vault --all-md --fix-prompt repair.md
+python memory_lint.py ./vault --all-md --fix-prompt
+python memory_lint.py ./vault --all-md --fix-dates --dry-run
+python memory_lint.py ./vault --all-md --fix-dates
+```
+
+**Stamp Missing Dates.** After verifying the notes, preview the affected paths with `--fix-dates --dry-run`. Run `--fix-dates` to insert the scan date into YAML front matter or a Markdown comment and rescan. The default date is today. Use `--today YYYY-MM-DD` for a specific verification day. Every existing date field, including an empty, malformed, expired or future value, stays available for human review. In the browser, **Stamp Missing Dates** previews each updated note with **Copy** and **Download .md**.
+
+**安全补齐核对日期。** 确认已在扫描日期核对过内容后，可用命令行批量补齐缺失字段。中文模式写入「核对日期」。网页只在本地生成可复制、可下载的副本。文件夹扫描会跳过本工具导出的修复指令和 Markdown 报告。
+
 ## File scope / 扫描范围
 
 | Input | What the scanner reads as memory |
@@ -84,7 +101,7 @@ Run this command from a pre-write or pre-commit hook for each candidate file. It
 | --- | --- |
 | `0` | No errors. Warnings pass in normal mode. |
 | `1` | At least one error, or at least one warning under `--strict`. |
-| `2` | Invalid arguments, an input/read error or a report write failure. |
+| `2` | Invalid arguments, a read/write failure or a note changed during stamping. |
 
 Each scanned file starts at 100 points. An error costs 15 and a warning costs 5, with a floor of zero per file. The overall score is the rounded mean of file scores. Empty scans report zero files and a JSON `null` score. JSON includes the scan date, counts and ordered findings. Filters in the browser affect the view only, so an export always includes every finding.
 
@@ -94,6 +111,6 @@ Each scanned file starts at 100 points. An error costs 15 and a warning costs 5,
 python -m unittest discover -s tests -v
 ```
 
-Tests use `unittest` and run offline. They verify that the embedded browser policy matches the standalone CLI. When Node.js is already available, the suite also runs both engines on the same bilingual fixtures and compares the reports. [Test suite](tests/test_memory_lint.py)
+Tests use `unittest` and run offline. They verify that the embedded browser policy matches the standalone CLI. With Node.js on PATH the suite compares reports, repair prompts and stamped previews from both engines in English and Chinese. [Test suite](tests/test_memory_lint.py)
 
 Keep upkeep small. When a check flags a useful note, keep a tiny example and tune the rule against it. 遇到误报时，留一小段能复现的样例就够了。 MIT licensed. [License](LICENSE)

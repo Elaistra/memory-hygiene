@@ -43,6 +43,39 @@ def page_scripts():
     return parser.scripts
 
 
+def stamp_examples(key):
+    field = f"{key}: {TODAY}"
+    comment = "<!-- " + field + " -->"
+    return {
+        "memory/yaml.md": ("\ufeff---\r\ntitle: |\r\n  ---\r\n---\r\n正文\r\n",
+                           "\ufeff---\r\ntitle: |\r\n  ---\r\n" + field + "\r\n---\r\n正文\r\n"),
+        "memory/heading.md": ("\ufeff# Guide\r\n\r\nRules\r\n",
+                              "\ufeff# Guide\r\n\r\n" + comment + "\r\n\r\nRules\r\n"),
+        "memory/plain.txt": ("\ufeffKeep this.\rNext.", "\ufeff" + comment + "\r\rKeep this.\rNext."),
+        "AGENTS.md": ("# Keep this\n- [ ] active work", "# Keep this\n\n" + comment + "\n\n- [ ] active work"),
+        "memory/heading-only.md": ("# Title", "# Title\n\n" + comment),
+        "memory/empty.md": ("", comment + "\n"),
+        "rules/subheading.mdc": ("## Details\n", comment + "\n\n## Details\n"),
+        "rules/mixed.md": ("---\ntitle: Guide\r\n---", "---\ntitle: Guide\r\n" + field + "\r\n---"),
+        "rules/example.md": ("~~~\nverified: 2020-01-01\n~~~", comment + "\n\n~~~\nverified: 2020-01-01\n~~~"),
+    }
+
+
+def browser_engine(expression, **payload):
+    scripts = page_scripts()
+    runner = """
+const fs = require('node:fs'), vm = require('node:vm');
+const p = JSON.parse(fs.readFileSync(0, 'utf8'));
+const sandbox = {TextEncoder, TextDecoder, document: {getElementById: () => ({textContent:p.policy})}, p};
+const result = vm.runInNewContext(p.engine + '\\n' + p.expression, sandbox);
+process.stdout.write(JSON.stringify(result));
+"""
+    payload.update(policy=scripts["policy"], engine=scripts["engine"], expression=expression)
+    result = subprocess.run(["node", "-e", runner], input=json.dumps(payload),
+                            capture_output=True, encoding="utf-8", check=True)
+    return json.loads(result.stdout)
+
+
 class MemoryLintTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -62,9 +95,9 @@ class MemoryLintTests(unittest.TestCase):
     def issues(self, rule, path=None, **options):
         return [f for f in self.scan(path, **options)["findings"] if f["rule_id"] == rule]
 
-    def cli(self, *args):
+    def cli(self, *args, binary=False):
         return subprocess.run([sys.executable, str(ROOT / "memory_lint.py"), *map(str, args)],
-                              cwd=self.root, capture_output=True, text=True, encoding="utf-8",
+                              cwd=self.root, capture_output=True, encoding=None if binary else "utf-8",
                               env={**os.environ, "PYTHONIOENCODING": "utf-8"}, check=False)
 
     def test_clean_tree_scores_100(self):
@@ -326,6 +359,102 @@ class MemoryLintTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertEqual(path.read_text("utf-8"), MARKER + "# Decisions")
 
+    def test_fix_prompt_cli_exports_groups_and_reuses_output(self):
+        self.put("AGENTS.md", "# Rules\n- [ ] Read the source\n## Changelog\n")
+        self.put("rules/other.md", "# Rules\nSee [source](absent.md)\n")
+        for lang in ("en", "zh"):
+            with self.subTest(lang=lang):
+                args = [".", "--all-md", "--today", TODAY, "--lang", lang]
+                report = self.scan(all_md=True, lang=lang)
+                prompt = lint.fix_prompt(report, lang)
+                self.assertIn(str(TODAY), prompt)
+                self.assertIn(lint.summary(report, lang), prompt)
+                for path in ("AGENTS.md", "rules/other.md"):
+                    self.assertEqual(prompt.count("### " + lint.code_span(path) + "\n"), 1)
+                for item in report["findings"]:
+                    self.assertIn(lint.code_span(f"{item['file']}:{item['line']}") + " [" + item["rule_id"] + "]", prompt)
+                    self.assertIn(lint.code_span(item["excerpt"]), prompt)
+                    self.assertIn(item["fix"], prompt)
+                self.assertIn("memory_lint.py", prompt)
+                self.assertEqual(self.cli(*args, "--fix-prompt", binary=True).stdout, prompt.encode("utf-8"))
+                result = self.cli(*args, "--fix-prompt", "repair.md")
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertEqual((self.root / "repair.md").read_bytes(), prompt.encode("utf-8"))
+                self.assertEqual(self.scan(all_md=True, lang=lang), report)
+
+    def test_fix_prompt_destinations_and_dry_run_guard_inputs(self):
+        original = "# Keep me\n\n" + lint.REPORT_STAMP
+        path = self.put("memory/decisions.md", original)
+        for args in ([path, "--fix-prompt", path], [".", "--fix-prompt", path, "--fix-dates"],
+                     [".", "--fix-prompt", "copy.md", "--out", "./copy.md"],
+                     [".", "--fix-prompt", "copy.md", "--json", "copy.md"], [".", "--dry-run"],
+                     [".", "--fix-dates", "--dry-run", "--fix-prompt", "copy.md"]):
+            with self.subTest(args=args):
+                self.assertEqual(self.cli(*args).returncode, 2)
+                self.assertEqual(path.read_bytes(), original.encode("utf-8"))
+                self.assertFalse((self.root / "copy.md").exists())
+
+    def test_fix_dates_dry_run_then_write_and_rescan(self):
+        cases = stamp_examples("verified")
+        untouched = {
+            "memory/valid.md": MARKER, "memory/expired.md": "last_verified: 2018-02-01",
+            "memory/invalid.md": "reviewed: 2026-02-30", "memory/future.md": "核对日期：2026-05-01",
+            "memory/malformed.md": '---\n"verified": yesterday\n---\n', "memory/blank.md": "verified:\n",
+            "memory/mixed-dates.md": MARKER + "reviewed: 2026-2-1\n", "README.md": "Project",
+            "archive/AGENTS.md": "Archived", "docs/guide.md": "Outside smart scope",
+        }
+        before = {**{name: pair[0] for name, pair in cases.items()}, **untouched}
+        for name, content in before.items():
+            self.put(name, content)
+        args = [".", "--fix-dates", "--today", TODAY]
+        original = self.scan()
+        dry = self.cli(*args, "--dry-run")
+        self.assertEqual(dry.returncode, 1, dry.stderr)  # The active task remains an error.
+        self.assertEqual([s for s in dry.stdout.splitlines() if s.startswith("Would stamp")],
+                         ["Would stamp  " + name for name in sorted(cases)])
+        for name, content in before.items():
+            self.assertEqual((self.root / name).read_bytes(), content.encode("utf-8"), name)
+
+        result = self.cli(*args, "--json", "after.json", "--fix-prompt", "after.md")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual([s for s in result.stdout.splitlines() if s.startswith("Stamped")],
+                         ["Stamped  " + name for name in sorted(cases)])
+        for name, content in {**{n: pair[1] for n, pair in cases.items()}, **untouched}.items():
+            self.assertEqual((self.root / name).read_bytes(), content.encode("utf-8"), name)
+        after = self.scan()
+        self.assertEqual(json.loads((self.root / "after.json").read_text("utf-8")), after)
+        self.assertEqual((self.root / "after.md").read_bytes(), lint.fix_prompt(after).encode("utf-8"))
+        self.assertFalse(any(f["reason"] == "missing" for f in after["findings"]))
+        self.assertEqual(original["warnings"] - after["warnings"], len(cases))
+        self.assertGreater(after["score"], original["score"])
+        mtimes = {name: (self.root / name).stat().st_mtime_ns for name in before}
+        again = self.cli(*args)
+        self.assertIn("No missing dates to stamp.", again.stdout)
+        self.assertEqual(mtimes, {name: (self.root / name).stat().st_mtime_ns for name in before})
+
+    def test_fix_dates_chinese_hook_and_missing_date_suppression(self):
+        path = self.put("rules/policy.md", "---\ncategory: preferences\n---\n")
+        other = self.put("AGENTS.md", "# Other")
+        args = [".", "--hook-file", path, "--fix-dates", "--lang", "zh", "--today", TODAY, "--strict"]
+        self.assertEqual(self.scan(path)["score"], 95)
+        self.assertEqual(self.cli(*args, "--no-missing-date").returncode, 0)
+        self.assertNotIn("核对日期", path.read_text("utf-8"))
+        self.assertEqual(self.cli(*args, "--dry-run").returncode, 1)
+        done = self.cli(*args)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("检查通过", done.stdout)
+        self.assertEqual(self.scan(path)["score"], 100)
+        self.assertIn("已补齐  rules/policy.md", done.stdout)
+        self.assertEqual(path.read_bytes(), "---\ncategory: preferences\n核对日期: 2026-04-01\n---\n".encode("utf-8"))
+        self.assertEqual(other.read_bytes(), b"# Other")
+
+    def test_date_stamp_refuses_a_concurrent_edit(self):
+        path = self.put("AGENTS.md", "Updated by the author")
+        with self.assertRaisesRegex(ValueError, "changed since the scan"):
+            lint.write_utf8(path, "stamped older text", expected="older text")
+        self.assertEqual(path.read_bytes(), b"Updated by the author")
+        self.assertEqual(list(self.root.iterdir()), [path])
+
     @unittest.skipUnless(os.name == "nt", "Windows batch launcher")
     def test_windows_launcher_preserves_paths_and_exit_codes(self):
         path = self.put("notes with spaces/rule.md", "- [ ] Ship the change")
@@ -387,40 +516,77 @@ check().catch(err => {console.error(err); process.exitCode=1;});
         self.assertEqual(result.returncode, 0, result.stderr)
 
     @unittest.skipUnless(shutil.which("node"), "optional cross-runtime comparison requires Node.js")
-    def test_browser_and_cli_produce_identical_reports_in_both_languages(self):
-        scripts = page_scripts()
+    def test_browser_and_cli_produce_identical_reports_and_fix_prompts_in_both_languages(self):
         sources = {
             "AGENTS.md": "\ufeff# Release policy\r\n核对日期：2025-01-01\r\n- [ ] ship\r\n[absent](missing.md)",
             "rules/旧.md": "## Ｒelease policy\n已迁移至 [source](<../assets/spec (1).txt>)",
             "rules/patch.mdc": MARKER + "### 2026-02 更新\n~~old~~ ~~older~~\n" + "字" * 1400,
             "memory/status.md": MARKER + "等待拍板\n~~~\n[phantom](fake.md)\n~~~",
             "flat.md": "reviewed: 2020-02-30",
+            "memory/placeholder.md": "verified: YYYY-MM-DD\n",
             "docs/free.md": "Unmarked docs.",
         }
         for name, content in sources.items():
             self.put(name, content)
         self.put("assets/spec (1).txt", "outside lint scope")
-        runner = """
-const fs = require('node:fs'), vm = require('node:vm');
-const p = JSON.parse(fs.readFileSync(0, 'utf8'));
-const sandbox = {TextEncoder, TextDecoder, document: {getElementById: () => ({textContent:p.policy})}, p};
-const result = vm.runInNewContext(p.engine + '\\n' +
-  'const r = engine.scan(p.notes, new Set(p.paths), p.opts); [r, engine.markdown(r,p.opts.lang)]', sandbox);
-process.stdout.write(JSON.stringify(result));
-"""
         for lang in ["en", "zh"]:
             with self.subTest(lang=lang):
-                payload = {"policy": scripts["policy"], "engine": scripts["engine"],
-                           "notes": [{"path": name, "text": content} for name, content in sources.items()],
-                           "paths": ["", *sources, "assets/spec (1).txt"],
-                           "opts": {"today": str(TODAY), "lang": lang}}
-                result = subprocess.run(["node", "-e", runner], input=json.dumps(payload), encoding="utf-8",
-                                        capture_output=True, check=True)
-                browser, markdown = json.loads(result.stdout)
+                browser, markdown, prompts = browser_engine("""
+                    const r = engine.scan(p.notes, new Set(p.paths), p.opts);
+                    [r, engine.markdown(r, p.opts.lang), ['en', 'zh'].map(lang => engine.fixPrompt(r, lang))]
+                    """, notes=[{"path": name, "text": content} for name, content in sources.items()],
+                    paths=["", *sources, "assets/spec (1).txt"], opts={"today": str(TODAY), "lang": lang})
                 cli = self.scan(lang=lang)
                 self.assertEqual({f["rule_id"] for f in cli["findings"]}, set(lint.POLICY["rules"]))
                 self.assertEqual(browser, cli)
                 self.assertEqual(markdown, lint.markdown_report(cli, lang))
+                for output_lang, prompt in zip(("en", "zh"), prompts):
+                    self.assertEqual(prompt, lint.fix_prompt(cli, output_lang))
+                    self.assertEqual(prompt, self.cli(".", "--today", TODAY, "--lang", output_lang, "--fix-prompt").stdout)
+
+    @unittest.skipUnless(shutil.which("node"), "optional cross-runtime comparison requires Node.js")
+    def test_clean_empty_and_rounded_scores_in_fix_prompts(self):
+        empty = self.scan()
+        self.put("AGENTS.md", MARKER)
+        clean = self.scan()
+        for i in range(10):
+            self.put(f"rules/{i}.md", MARKER)
+        self.put("AGENTS.md", "# Verify this note")
+        rounded = self.scan()
+        self.assertEqual((rounded["score"], rounded["warnings"]), (100, 1))
+        for lang in ("en", "zh"):
+            reports = [empty, clean, rounded]
+            prompts = browser_engine("p.reports.map(r => engine.fixPrompt(r, p.lang))", reports=reports, lang=lang)
+            self.assertEqual(prompts, [lint.fix_prompt(r, lang) for r in reports])
+            self.assertNotIn("100/100", prompts[0])
+            self.assertIn("无需修复" if lang == "zh" else "No fixes needed", prompts[1])
+            self.assertIn("[MH005]", prompts[2])
+
+    @unittest.skipUnless(shutil.which("node"), "optional cross-runtime comparison requires Node.js")
+    def test_browser_date_previews_match_the_cli_bytes(self):
+        for lang, key in (("en", "verified"), ("zh", "核对日期")):
+            with self.subTest(lang=lang):
+                cases = stamp_examples(key)
+                sources = {name: before for name, (before, _) in cases.items()}
+                sources.update({"rules/expired.md": "verified: 2020-01-01", "rules/invalid.md": "核对日期：未知",
+                                "rules/valid.md": MARKER, "rules/future.md": "reviewed: 2099-04-01"})
+                for name, content in sources.items():
+                    self.put(name, content)
+                previews = browser_engine("""
+                    const r = engine.scan(p.notes, new Set(), p.opts);
+                    const paths = new Set(r.findings.filter(f => f.rule_id === 'MH005' && f.reason === 'missing').map(f => f.file));
+                    Object.fromEntries(p.notes.filter(n => paths.has(n.path)).map(n =>
+                      [n.path, engine.stampMissingDate(n.text, r.today, p.opts.lang)]))
+                    """, notes=[{"path": n, "text": s} for n, s in sources.items()], opts={"today": str(TODAY), "lang": lang})
+                self.assertEqual(previews, {name: after for name, (_, after) in cases.items()})
+                texts = [previews.get(name, text) for name, text in sources.items()]
+                self.assertEqual([lint.stamp_missing_date(text, TODAY, lang) for text in texts], texts)
+                self.assertEqual(browser_engine("p.texts.map(s => engine.stampMissingDate(s, p.today, p.lang))",
+                                                texts=texts, today=str(TODAY), lang=lang), texts)
+                result = self.cli(".", "--today", TODAY, "--lang", lang, "--fix-dates")
+                self.assertEqual(result.returncode, 1, result.stderr)
+                for path, text in sources.items():
+                    self.assertEqual((self.root / path).read_bytes(), previews.get(path, text).encode("utf-8"))
 
 
 if __name__ == "__main__":
