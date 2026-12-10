@@ -1,0 +1,99 @@
+# memory-hygiene
+
+Find the parts of an AI memory library that have stopped being reliable. A release checklist in `CLAUDE.md`, a pointer to a moved file, and two copies of a rule each need a different fix. The linter gives you the file, line, excerpt and suggested edit for each finding.
+
+检查混入长期记忆的任务进度、失效的路径、过期事实和重复规则。浏览器和命令行共用七条规则，均可离线运行。检查结果包含文件名、行号、原文和修改建议。
+
+**[Open the web app / 打开在线体检工具](https://elaistra.github.io/memory-hygiene/)**
+
+## Run locally / 本地使用
+
+**Browser.** Open the HTML file directly in a modern browser. The scanner opens with a bilingual demo. Drop a folder, choose files, or paste a note to replace it. Filter by rule, copy the four-rule template in either language, or export the full Markdown report. Notes stay in browser memory for the session. [Offline app](docs/index.html)
+
+**浏览器。** 双击 HTML 即可使用。扫描代码仓库时保留默认智能范围，扫描 Obsidian 知识库时开启「扫描全部 Markdown」。粘贴或单独选文件时，默认开启此项。右上角可切换语言，顶部「四条规则模板」可一键复制。
+
+**CLI.** Python 3.10+ with the standard library. The single script can also be copied into another project. [CLI source](memory_lint.py)
+
+```sh
+python memory_lint.py .
+python memory_lint.py ./vault --all-md --lang zh
+python memory_lint.py . --today 2026-04-01 --out report.md --json report.json
+python memory_lint.py ./rules --max-bytes 6000 --hard-bytes 18000 --max-age 60
+python memory_lint.py . --ignore-dir archive,cold,.git,node_modules,vendor --no-missing-date
+```
+
+On Windows, drop a file or directory on `memory_lint.cmd` or call it from a terminal with the same arguments. The wrapper checks `py -3` and then `python` on PATH. Set `MEMORY_LINT_PYTHON` to a Python executable to select it explicitly. [Windows launcher](memory_lint.cmd)
+
+## File scope / 扫描范围
+
+| Input | What the scanner reads as memory |
+| --- | --- |
+| Repository folder, default | `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.cursorrules`, `.windsurfrules`, `.github/copilot-instructions.md` and `*.mdc`. Also Markdown or text notes in `memory/`, `memories/`, `rules/`, `.claude/`, `.cursor/` and `.agents/`. |
+| Other Markdown in a folder | A verification marker outside a code example opts the document in. |
+| `--all-md` or **Scan all .md files** | Adds ordinary Markdown and conventional license documents. Useful for a vault of notes. |
+| Explicit file or pasted text | Checks the supplied note. The browser starts loose-file and paste scans with all-Markdown scope enabled. |
+
+Smart scope exempts `README.md`, `CONTRIBUTING.md` and `LICENSE` (also `LICENSE.md` and `LICENSE.txt`) from MH005, including direct CLI file scans. All-Markdown scope includes their freshness checks. The default ignored directories are `archive`, `cold`, `.git` and `node_modules`. Names are matched case-insensitively. The CLI reads UTF-8, including files with a BOM.
+
+## Rules / 检查规则
+
+| ID | Severity | Finding and suggested edit / 处理方式 |
+| --- | --- | --- |
+| MH001 | error / warn | Open checkbox tasks trigger an error. Progress markers such as `WIP` or `待验收` trigger a warning. Move them to a status note. 将进度移到状态页。 |
+| MH002 | warn | Update headings, patch blocks or a second strikethrough indicate stacked revisions. Rewrite the original passage. 把修订合并回原段落。 |
+| MH003 | error | A note under 600 UTF-8 bytes redirects readers elsewhere. Repair incoming links, then retire the stub. 更新引用后移除占位笔记。 |
+| MH004 | warn / error | Over 4,000 bytes warns, over 16,000 errors. The result includes exact bytes and a rough token estimate, rounded up from bytes ÷ 4. 按主题拆分过大的文件。 |
+| MH005 | warn | A verification date is missing, invalid, in the future or past its TTL. Recheck the source and record the real date. 回到来源核对事实并更新日期。 |
+| MH006 | error | A relative Markdown link has a missing target or leaves the scan root. Fix the path or include the target. 核对路径及目标文件。 |
+| MH007 | warn | A normalized Markdown heading repeats in the same file or across files. The finding points to its first occurrence. 对照两处规则后合并或细化标题。 |
+
+Fenced examples are excluded from content checks and still count towards file size. Inline code examples are masked for text and link matching. MH001 exempts dedicated status, to-do and changelog files, including `项目状态.md`. MH002 exempts dedicated changelogs. MH007 compares hash-prefixed headings, underlined headings and explicit `Rule:` or `规则：` titles using normalized Unicode, case, spacing and punctuation. A repeated title is a prompt to review the sections.
+
+### Verification dates / 核对日期
+
+Front matter and inline metadata both work. Use an actual calendar date in `YYYY-MM-DD` form.
+
+```markdown
+---
+category: preferences
+verified: 2026-04-01
+ttl: 180d
+---
+# Writing preferences
+Prefer a short example next to each rule.
+```
+
+Accepted date keys are `verified`, `last_verified`, `reviewed` and `核对日期`. Chinese metadata such as `类别：偏好` and `有效期：180天` also works. An explicit TTL wins. Otherwise the scanner uses a category, or recognizable words in the path or first heading, to infer 30 days for temporary facts, 90 for pointers/paths and 180 for preferences. The fallback is `--max-age` (90 days). Each recorded date is checked against the file’s TTL. A fact is due once its age **exceeds** the TTL. `--no-missing-date` suppresses only absent dates.
+
+### Local links / 相对链接
+
+The CLI and browser folder scan resolve `[label](relative/path.md)` from the containing note. Targets may be ordinary documents, images or directories outside the lint scope. Paths must match the spelling and case on disk. Fragments and query strings are stripped for existence checks. URL schemes, absolute paths, anchor-only links and links in code examples are skipped. Link checks use the supplied tree, including its archived targets.
+
+Loose browser selections expose filenames only. Selecting multiple files checks links against those names as one folder. A missing target is reported as unavailable in the selection. Pick the containing folder to verify nested paths. A single loose file or pasted note has no browser link check. 浏览器需要目录结构才能完整验证链接，整库检查请直接选文件夹。
+
+## Single-file gate / 单文件门禁
+
+```sh
+python memory_lint.py --hook-file AGENTS.md
+python memory_lint.py . --hook-file memory/preferences.md --strict
+```
+
+Run this command from a pre-write or pre-commit hook for each candidate file. It reads the on-disk content, checks only that file, and prints the blocking findings with their fixes. Pass the project directory as the positional argument to set the link boundary. For a direct file without an explicit root, the CLI uses the current directory when it contains the file, or the file’s parent otherwise. Run a folder scan to catch cross-file heading drift.
+
+| Exit | Meaning |
+| --- | --- |
+| `0` | No errors. Warnings pass in normal mode. |
+| `1` | At least one error, or at least one warning under `--strict`. |
+| `2` | Invalid arguments, an input/read error or a report write failure. |
+
+Each scanned file starts at 100 points. An error costs 15 and a warning costs 5, with a floor of zero per file. The overall score is the rounded mean of file scores. Empty scans report zero files and a JSON `null` score. JSON includes the scan date, counts and ordered findings. Filters in the browser affect the view only, so an export always includes every finding.
+
+## Checks and upkeep / 维护
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+Tests use `unittest` and run offline. They verify that the embedded browser policy matches the standalone CLI. When Node.js is already available, the suite also runs both engines on the same bilingual fixtures and compares the reports. [Test suite](tests/test_memory_lint.py)
+
+Keep upkeep small. When a check flags a useful note, keep a tiny example and tune the rule against it. 遇到误报时，留一小段能复现的样例就够了。 MIT licensed. [License](LICENSE)

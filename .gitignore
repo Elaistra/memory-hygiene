@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+.venv/
+/report.md
+/report.json
+/_codex_task.md

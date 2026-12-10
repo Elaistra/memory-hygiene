@@ -1,0 +1,1038 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Inspect AI instructions and memory notes locally for stale facts, broken links and competing rules.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<title>Memory inspector · memory-hygiene</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f5f7f6; --panel: #fff; --ink: #192721; --muted: #55675e; --line: #d5ded8;
+  --accent: #116348; --tint: #e8f3ed; --soft: #f3f6f4; --code: #f1f4f2;
+  --error: #963e32; --error-bg: #faece8; --warn: #795712; --warn-bg: #fbf2da;
+  --mono: "IBM Plex Mono", "Cascadia Code", Consolas, monospace;
+  --sans: "Geist", "Inter", "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  font-family: var(--sans); color: var(--ink); background: var(--bg); line-height: 1.5;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121916; --panel: #1a231f; --ink: #ebf2ed; --muted: #adbcb3; --line: #37443c;
+    --accent: #94dfb9; --tint: #213b2e; --soft: #202b25; --code: #131c17;
+    --error: #ffb0a1; --error-bg: #432a25; --warn: #f1cf80; --warn-bg: #3a3221;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, textarea, input { font: inherit; }
+button { cursor: pointer; color: inherit; }
+button:focus-visible, textarea:focus-visible, input:focus-visible + .switch { outline: 3px solid var(--accent); outline-offset: 3px; }
+button:disabled { opacity: .55; cursor: default; }
+[hidden] { display: none !important; }
+h1, h2, h3, p { margin: 0; }
+.wrap { width: min(1120px, calc(100% - 64px)); margin-inline: auto; }
+.top { background: var(--panel); border-bottom: 1px solid var(--line); }
+.bar { min-height: 66px; display: flex; align-items: center; gap: 34px; }
+.brand { display: inline-flex; align-items: center; gap: 11px; font: 650 1.03rem var(--mono); letter-spacing: -.055em; }
+.mark { width: 29px; height: 29px; display: grid; place-items: center; background: #193c30; border-radius: 8px; }
+.mark::before { content: ""; width: 13px; height: 10px; border: 1.5px solid #b6edca; border-radius: 2px; transform: skewY(-15deg); box-shadow: 0 3px #193c30, 0 4.5px #8cd6ab; }
+.nav { display: flex; gap: 20px; align-self: stretch; align-items: center; }
+.nav button, .link-button { border: 0; background: transparent; padding: 6px 0; font-size: .875rem; font-weight: 600; }
+.nav button { align-self: stretch; border-bottom: 2px solid transparent; color: var(--muted); }
+.nav .current { border-bottom-color: var(--accent); color: var(--ink); }
+.link-button { color: var(--accent); }
+.link-button:hover, .nav button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.language, .tabs { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--line); background: var(--soft); border-radius: 8px; }
+.language { margin-inline-start: auto; flex-shrink: 0; }
+.language button, .tabs button { font-size: .875rem; line-height: 1.4; background: transparent; color: var(--muted); border: 1px solid transparent; border-radius: 5px; padding: 5px 12px; }
+.language button[aria-pressed=true], .tabs button[aria-pressed=true] { background: var(--panel); color: var(--ink); border-color: var(--line); box-shadow: 0 1px 2px #14251c12; }
+main { padding-bottom: 54px; }
+.mast { padding: 39px 0 25px; display: flex; justify-content: space-between; align-items: flex-start; gap: 1.25rem; }
+h1 { font-size: clamp(2rem, 4vw, 3.05rem); line-height: 1.12; font-weight: 650; letter-spacing: -.055em; }
+html[lang=zh] h1 { letter-spacing: -.035em; }
+.mast p { margin-top: 10px; color: var(--muted); max-width: 64ch; }
+.privacy { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; color: var(--accent); background: var(--tint); border-radius: 6px; padding: 6px 10px; font-size: .78rem; font-weight: 600; margin-top: 8px; }
+.lock { position: relative; width: 10px; height: 8px; border: 1.4px solid currentColor; border-radius: 2px; margin-top: 3px; flex: 0 0 auto; }
+.lock::before { content: ""; position: absolute; bottom: 5px; left: 1px; width: 5px; height: 5px; border: 1.4px solid currentColor; border-bottom: 0; border-radius: 5px 5px 0 0; }
+.workbench { display: grid; grid-template-columns: 1.45fr 1fr; gap: 18px; }
+.panel { border: 1px solid var(--line); border-radius: 15px; background: var(--panel); }
+.input-panel { padding: 18px 20px 15px; }
+.input-head, .drop-actions, .scope, .score-head, .section-head, .dialog-head, .dialog-actions { display: flex; align-items: center; gap: 12px; }
+.input-head, .score-head, .section-head, .dialog-head { justify-content: space-between; }
+.drop { margin: 15px 0 12px; min-height: 153px; display: grid; place-content: center; justify-items: center; gap: 9px; border: 1.5px dashed var(--line); border-radius: 9px; background: var(--soft); text-align: center; padding: 15px 8px; }
+.input-panel.dragging .drop { border-color: var(--accent); background: var(--tint); }
+.folder-icon { width: 30px; height: 21px; position: relative; border: 1.7px solid var(--accent); border-radius: 3px; margin-top: 5px; }
+.folder-icon::before { content: ""; position: absolute; left: -1.7px; top: -5px; width: 13px; height: 4px; border: 1.7px solid var(--accent); border-bottom: 0; border-radius: 3px 4px 0 0; }
+.drop strong { font-weight: 600; font-size: 1.04rem; }
+.drop-actions { justify-content: center; gap: 8px; }
+.btn { border-radius: 6px; border: 1px solid var(--line); background: var(--panel); padding: 7px 13px; font-size: .875rem; line-height: 1.4; font-weight: 600; }
+.btn:hover { border-color: var(--accent); }
+.primary { color: #fff; background: #1a6248; border-color: #1a6248; }
+.primary:hover { background: #164e3b; }
+.scope { position: relative; width: fit-content; gap: 9px; cursor: pointer; font-size: .875rem; font-weight: 550; }
+.scope input, .sr-only { width: 1px; height: 1px; position: absolute; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+.switch { width: 29px; height: 17px; border: 1px solid var(--muted); border-radius: 99px; background: var(--panel); padding: 2px; }
+.switch::before { content: ""; display: block; width: 11px; height: 11px; background: var(--muted); border-radius: 50%; }
+.scope input:checked + .switch { border-color: #26684d; background: #26684d; }
+.scope input:checked + .switch::before { transform: translateX(12px); background: white; }
+.help, .selection-note { color: var(--muted); font-size: .8125rem; line-height: 1.45; }
+.help { margin: 4px 0 0 38px; }
+.paste { margin: 12px 0 8px; }
+textarea { color: var(--ink); border: 1px solid var(--line); border-radius: 8px; width: 100%; background: var(--soft); padding: 10px 12px; }
+.paste textarea { min-height: 152px; resize: vertical; font: .875rem/1.55 var(--mono); display: block; }
+.score-panel { color: #eff9f2; background: #142e25; border-color: #234136; padding: 20px 24px 16px; display: flex; flex-direction: column; }
+h2 { font-size: 1.35rem; line-height: 1.3; font-weight: 630; letter-spacing: -.035em; }
+.score-head h2 { font-size: 1.14rem; }
+.source { border: 1px solid #537263; border-radius: 5px; padding: 2px 7px; font-size: .75rem; color: #d3e5da; max-width: 54%; overflow-wrap: anywhere; }
+.score-body { display: flex; flex: 1; align-items: center; justify-content: space-around; gap: 20px; margin-block: 18px; }
+.gauge { --progress: 0%; width: 119px; aspect-ratio: 1; border-radius: 50%; background: conic-gradient(from -90deg, #a8e8bf var(--progress), #365246 0); display: grid; place-items: center; flex-shrink: 0; }
+.gauge-inner { width: calc(100% - 14px); height: calc(100% - 14px); display: grid; align-content: center; justify-items: center; background: #142e25; border-radius: 50%; }
+.gauge strong { font: 550 2.5rem/1.1 var(--mono); letter-spacing: -.07em; }
+.gauge small { color: #b4cbbf; font: .78rem var(--mono); }
+.metrics { margin: 0; min-width: 107px; }
+.metrics div { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; padding: 4px 0; }
+.metrics dt { color: #c2d6ca; font-size: .875rem; }
+.metrics dd { margin: 0; font: 600 1rem var(--mono); }
+.score-foot { color: #c0d3c7; border-top: 1px solid #3b5849; padding-top: 10px; font-size: .8125rem; }
+.results { margin-top: 30px; }
+.section-head { gap: 20px; }
+.selection-note { margin-top: 4px; overflow-wrap: anywhere; }
+.filters { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0; }
+.pill { border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 99px; padding: 4px 11px; font: .8rem/1.4 var(--mono); }
+.pill:first-child { font-family: var(--sans); font-weight: 600; }
+.pill:hover { border-color: var(--accent); }
+.pill[aria-pressed=true] { background: var(--tint); border-color: var(--accent); color: var(--accent); }
+.findings { display: grid; gap: 10px; }
+.finding { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 15px 18px 14px; min-width: 0; }
+.finding-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.severity { font-size: .75rem; font-weight: 650; padding: 2px 7px; border-radius: 4px; }
+.error { background: var(--error-bg); color: var(--error); }
+.warn { background: var(--warn-bg); color: var(--warn); }
+.finding h3 { font-size: 1rem; font-weight: 625; }
+.rule-id, .location { font: .8rem var(--mono); color: var(--muted); }
+.location { margin-inline-start: auto; overflow-wrap: anywhere; }
+.message { margin-top: 6px; font-size: .94rem; overflow-wrap: anywhere; }
+.excerpt { padding: 6px 10px; background: var(--code); color: var(--ink); font: .82rem/1.5 var(--mono); border-radius: 4px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0; }
+.fix { color: var(--muted); font-size: .875rem; margin-top: 6px; }
+.fix b { color: var(--accent); margin-inline-end: 7px; }
+.empty { border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); text-align: center; padding: 27px; }
+.notice { color: var(--error); background: var(--error-bg); padding: 10px; border-radius: 6px; margin-top: 10px; overflow-wrap: anywhere; }
+#more { margin-top: 12px; }
+dialog { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; padding: 24px; width: min(600px, calc(100% - 28px)); max-height: 88vh; }
+dialog::backdrop { background: #06181099; }
+.template-text { min-height: 250px; height: min(46vh, 400px); resize: vertical; margin-block: 16px 9px; font: .9rem/1.65 var(--mono); }
+.dialog-actions { justify-content: flex-end; }
+@media (max-width: 920px) { .mast { flex-direction: column; gap: 4px; } }
+@media (max-width: 720px) {
+  .wrap { width: calc(100% - 32px); }
+  .bar { flex-wrap: wrap; gap: 0 12px; padding-top: 9px; }
+  .nav { order: 3; width: 100%; gap: 18px; }
+  .nav button { padding: 6px 0 8px; }
+  .mast { padding: 24px 0 18px; }
+  .workbench { grid-template-columns: 1fr; gap: 12px; }
+  .score-panel { padding: 14px 18px; }
+  .score-body { justify-content: flex-start; margin-block: 10px; gap: 30px; }
+  .gauge { width: 86px; }
+  .gauge strong { font-size: 1.85rem; }
+  .metrics { flex: 1; max-width: 230px; }
+  .metrics div { padding: 1px 0; }
+  .input-panel, .finding { padding: 13px; }
+  .location { width: 100%; margin-inline-start: 0; }
+}
+@media (max-width: 400px) {
+  .language button, .tabs button { padding: 4px 8px; }
+  .input-head { flex-wrap: wrap; gap: 4px; }
+  .section-head { gap: 8px; align-items: flex-start; }
+  .section-head .btn { flex-shrink: 0; max-width: 122px; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><span class="mark" aria-hidden="true"></span>memory-hygiene</div>
+    <nav class="nav" aria-label="Workspace" data-aria="workspace">
+      <button type="button" class="current" id="scannerNav" data-t="scanner">Scanner</button>
+      <button type="button" id="templateOpen" data-t="templateNav">4-rule template</button>
+    </nav>
+    <div class="language" role="group" aria-label="Language / 语言">
+      <button type="button" id="english" lang="en" aria-pressed="true">English</button>
+      <button type="button" id="chinese" lang="zh" aria-pressed="false">中文</button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="mast">
+    <div><h1 data-t="title">Memory inspector</h1>
+      <p data-t="intro">Find stale facts, broken pointers and task updates in your AI instructions and notes.</p></div>
+    <span class="privacy"><i class="lock" aria-hidden="true"></i><span data-t="privacy">100% Local Browser Processing · Zero Data Uploaded</span></span>
+  </div>
+  <div class="workbench">
+    <section class="panel input-panel" id="inputs" aria-label="Scan input" data-aria="input">
+      <div class="input-head">
+        <div class="tabs" role="group" aria-label="Input mode" data-aria="inputMode">
+          <button type="button" id="filesTab" aria-pressed="true" aria-controls="filePane" data-t="filesTab">Files &amp; folders</button>
+          <button type="button" id="pasteTab" aria-pressed="false" aria-controls="pastePane" data-t="pasteTab">Paste Markdown</button>
+        </div>
+        <button type="button" id="demo" class="link-button" data-t="demo">Load demo sample</button>
+      </div>
+      <div id="filePane" class="drop">
+        <span class="folder-icon" aria-hidden="true"></span>
+        <strong data-t="drop">Drop a folder or memory files here</strong>
+        <div class="drop-actions">
+          <button type="button" class="btn primary" id="chooseFolder" data-t="folder">Choose folder</button>
+          <button type="button" class="btn" id="chooseFiles" data-t="files">Choose files</button>
+        </div>
+        <input type="file" id="folderPicker" webkitdirectory multiple hidden>
+        <input type="file" id="filePicker" multiple hidden>
+      </div>
+      <div id="pastePane" class="paste" hidden>
+        <label class="sr-only" for="paste" data-t="pasteTab">Paste Markdown</label>
+        <textarea id="paste" spellcheck="false"></textarea>
+      </div>
+      <label class="scope" for="allMd"><input type="checkbox" id="allMd" aria-describedby="scopeHelp"><span class="switch" aria-hidden="true"></span><span data-t="allMd">Scan all .md files</span></label>
+      <p id="scopeHelp" class="help"></p>
+      <p id="notice" class="notice" role="alert" hidden></p>
+    </section>
+    <section class="panel score-panel" aria-labelledby="scoreTitle">
+      <div class="score-head"><h2 id="scoreTitle" data-t="score">Hygiene score</h2><span id="source" class="source"></span></div>
+      <div class="score-body">
+        <div class="gauge" id="gauge"><div class="gauge-inner"><strong id="scoreValue">—</strong><small>/ 100</small></div></div>
+        <dl class="metrics"><div><dt data-t="scanned">Files scanned</dt><dd id="fileCount">0</dd></div>
+          <div><dt data-t="errors">Errors</dt><dd id="errorCount">0</dd></div>
+          <div><dt data-t="warnings">Warnings</dt><dd id="warnCount">0</dd></div></dl>
+      </div>
+      <p class="score-foot" data-t="scoreHelp">Each file starts at 100. Errors cost 15 points and warnings cost 5.</p>
+    </section>
+  </div>
+  <section class="results" aria-labelledby="resultsTitle">
+    <div class="section-head">
+      <div><h2 id="resultsTitle" data-t="findings">Findings</h2><p class="selection-note" id="linkNote"></p></div>
+      <button type="button" id="export" class="btn" data-t="export">Export Markdown report</button>
+    </div>
+    <div id="filters" class="filters" role="group" aria-label="Filter by rule" data-aria="filter"></div>
+    <div id="findings" class="findings"></div><button type="button" class="btn" id="more" hidden data-t="more">Show more findings</button>
+    <p id="live" class="sr-only" aria-live="polite"></p>
+  </section>
+</main>
+<dialog id="templateDialog" aria-labelledby="templateTitle">
+  <div class="dialog-head"><h2 id="templateTitle" data-t="templateTitle">4-rule memory hygiene template</h2><button type="button" id="closeDialog" class="btn" data-t="close">Close</button></div>
+  <label class="sr-only" for="templateText" data-t="templateTitle">4-rule memory hygiene template</label>
+  <textarea id="templateText" class="template-text" readonly spellcheck="false"></textarea>
+  <div class="dialog-actions"><span id="copyStatus" role="status" class="help"></span><button class="btn primary" type="button" id="copy" data-t="copy">Copy template</button></div>
+</dialog>
+<noscript>This scanner needs JavaScript. Enable it or run memory_lint.py locally. / 请启用 JavaScript 或在本机运行 memory_lint.py。</noscript>
+<script type="application/json" id="policy">{
+  "defaults": {
+    "max_bytes": 4000,
+    "hard_bytes": 16000,
+    "max_age": 90,
+    "stub_bytes": 600,
+    "error_cost": 15,
+    "warn_cost": 5
+  },
+  "ignore": [
+    "archive",
+    "cold",
+    ".git",
+    "node_modules"
+  ],
+  "cold": [
+    "archive",
+    "cold"
+  ],
+  "directories": [
+    "memory",
+    "memories",
+    "rules",
+    ".claude",
+    ".cursor",
+    ".agents"
+  ],
+  "names": [
+    "claude.md",
+    "agents.md",
+    "gemini.md",
+    ".cursorrules",
+    ".windsurfrules"
+  ],
+  "project_docs": [
+    "readme.md",
+    "contributing.md",
+    "license",
+    "license.md",
+    "license.txt"
+  ],
+  "status_docs": [
+    "status",
+    "project-status",
+    "project_status",
+    "todo",
+    "changelog",
+    "项目状态",
+    "待办",
+    "待办事项",
+    "变更日志",
+    "更新日志"
+  ],
+  "logs": [
+    "changelog",
+    "变更日志",
+    "更新日志"
+  ],
+  "patterns": {
+    "checkbox": "^\\s*(?:>\\s*)*(?:[-+*]|[0-9]+[.)])[ \\t]+\\[ \\](?:[ \\t]|$)",
+    "status": "待上线|待验收|进行中|待处理|尚未完成|下周上线|等待拍板|(?<![a-z0-9_])(?:wip|in progress|pending deployment|waiting for approval)(?![a-z0-9_])|(?<![a-z0-9_])(?:todo|fixme)[ \\t]*[:：]",
+    "patch": "^(?:(?:更新说明|补充说明|修正记录|更新日志|变更日志|changelog)(?:$|[ \\t]*[:：（(—–]|[ \\t]+(?:-|[0-9]{4}))|(?:更新|updates?)[ \\t:：（(\\[-]*[0-9]{4}[-/.][0-9]{1,2}|[0-9]{4}(?:[-/.年][0-9]{1,2}){1,2}日?[ \\t:：—-]*(?:更新|补充|修正|updates?))",
+    "stub": "已迁移至|搬到了|见新路径|已归档至|(?<![a-z0-9_])(?:moved to|migrated to|see new location|deprecated,[ \\t]*use)(?![a-z0-9_])",
+    "verified": "(?<![a-z0-9_])(?:last_verified|verified|reviewed|核对日期)[ \\t]*[*_]{0,2}[:：][ \\t]*[*_]{0,2}[ \\t]*['\\\"]?([0-9]{4}-[0-9]{2}-[0-9]{2})(?![a-z0-9_-])",
+    "ttl": "(?<![a-z0-9_])(?:ttl|有效期)[ \\t]*[:：][ \\t]*['\\\"]?([0-9]{1,6})[ \\t]*(?:days?(?![a-z])|d(?![a-z])|天)",
+    "category": "(?<![a-z0-9_])(?:category|类别|分类)[ \\t]*[:：][ \\t]*['\\\"]?([a-zA-Z\\u3400-\\u9fff]+)",
+    "heading": "^ {0,3}#{1,6}[ \\t]+(.+?)\\s*$",
+    "setext": "^ {0,3}(?:={3,}|-{3,})[ \\t]*$",
+    "rule_title": "^(?:[-*+][ \\t]+)?(?:\\*\\*|__)?(?:rule|规则)[ \\t]*(?:[0-9]+[ \\t]*)?[:：][ \\t]*(.+?)(?:\\*\\*|__)?[ \\t]*$",
+    "strike": "~~[^~\\r\\n]+?~~",
+    "link": "(?<!\\\\)\\[(?:\\\\.|[^\\[\\]\\\\]|\\[[^\\[\\]]*\\])*\\]\\([ \\t]*",
+    "title": "^[ \\t]+(?:\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|\\((?:\\\\.|[^)\\\\])*\\))[ \\t]*\\)"
+  },
+  "categories": [
+    [
+      30,
+      [
+        "temp",
+        "temporary",
+        "transient",
+        "临时",
+        "临时事实",
+        "短期"
+      ]
+    ],
+    [
+      90,
+      [
+        "pointer",
+        "pointers",
+        "path",
+        "paths",
+        "指针",
+        "路径",
+        "索引"
+      ]
+    ],
+    [
+      180,
+      [
+        "preference",
+        "preferences",
+        "偏好",
+        "用户偏好"
+      ]
+    ]
+  ],
+  "rules": {
+    "MH001": {
+      "title": [
+        "Status leakage",
+        "长期记忆混入任务状态"
+      ],
+      "fix": [
+        "Move the task to a status or to-do note. Keep the durable decision here.",
+        "把任务移到状态或待办笔记，这里只保留长期有效的决定。"
+      ]
+    },
+    "MH002": {
+      "title": [
+        "Append-only patches",
+        "追加补丁堆积"
+      ],
+      "fix": [
+        "Rewrite the original passage with the current rule. Keep its history in a changelog.",
+        "把现行规则写回原段落，将变更历史移到更新日志。"
+      ]
+    },
+    "MH003": {
+      "title": [
+        "Redirect stub",
+        "迁移后遗留的空指针"
+      ],
+      "fix": [
+        "Update incoming links to the destination, then retire the stub.",
+        "将引用改到新位置，确认后移除占位笔记。"
+      ]
+    },
+    "MH004": {
+      "title": [
+        "Oversized context",
+        "上下文文件过大"
+      ],
+      "fix": [
+        "Split independent topics into focused notes and link them from a short index.",
+        "按独立主题拆分笔记，并用简短索引链接到各篇。"
+      ]
+    },
+    "MH005": {
+      "title": [
+        "Verification date",
+        "核对日期缺失或过期"
+      ],
+      "fix": [
+        "Check the source, then record the actual verification date and a suitable TTL.",
+        "查证原始来源，再写下实际核对日期及合适的有效期。"
+      ]
+    },
+    "MH006": {
+      "title": [
+        "Broken relative link",
+        "本地相对链接失效"
+      ],
+      "fix": [
+        "Correct the relative path or include its target in the scanned tree.",
+        "修正相对路径，或将目标文件纳入扫描目录。"
+      ]
+    },
+    "MH007": {
+      "title": [
+        "Duplicate rule heading",
+        "规则标题重复"
+      ],
+      "fix": [
+        "Compare the two sections. Merge shared rules or give distinct rules specific titles.",
+        "对照两处内容，合并共同规则，或给不同规则起更具体的标题。"
+      ]
+    }
+  },
+  "messages": {
+    "task": [
+      "An open task appears in long-term instructions.",
+      "长期指令中出现未完成的任务。"
+    ],
+    "status": [
+      "This line records work in progress.",
+      "这行记录了会随进度变化的状态。"
+    ],
+    "patch": [
+      "An update block appends a revision to the note.",
+      "这段更新将修订追加在笔记里。"
+    ],
+    "strike": [
+      "Multiple struck-out passages retain superseded text.",
+      "多处删除线保留了已失效的内容。"
+    ],
+    "stub": [
+      "This short note redirects to a new location.",
+      "这篇短笔记指向了迁移后的位置。"
+    ],
+    "bytes": [
+      "{size} UTF-8 bytes (≈{tokens} tokens), above the {limit}-byte limit.",
+      "共 {size} 个 UTF-8 字节（约 {tokens} 个 token），超过 {limit} 字节阈值。"
+    ],
+    "missing": [
+      "This note has no verification date.",
+      "这篇笔记缺少核对日期。"
+    ],
+    "expired": [
+      "Last checked {date}, {age} days ago (TTL {ttl} days).",
+      "上次核对为 {date}，距今 {age} 天，有效期为 {ttl} 天。"
+    ],
+    "invalid": [
+      "{date} is not a valid calendar date.",
+      "{date} 不是有效的日历日期。"
+    ],
+    "future": [
+      "{date} is later than the scan date.",
+      "{date} 晚于扫描日期。"
+    ],
+    "link": [
+      "Target missing or outside the scan root: {target}",
+      "目标缺失或超出扫描根目录：{target}"
+    ],
+    "selection": [
+      "Target unavailable in the selected files: {target}",
+      "所选文件中找不到目标：{target}"
+    ],
+    "heading": [
+      "First occurrence at {source}, line {line_ref}.",
+      "首次出现于 {source} 第 {line_ref} 行。"
+    ]
+  }
+}</script>
+<script id="engine">
+"use strict";
+const policy = JSON.parse(document.getElementById("policy").textContent);
+const engine = (() => {
+  const rx = Object.fromEntries(Object.entries(policy.patterns).map(([id, source]) => [id, new RegExp(source, "i")]));
+  const globalRx = id => new RegExp(policy.patterns[id], "gi");
+  const fileName = path => path.split("/").pop().toLowerCase();
+  function candidate(path) {
+    const name = fileName(path);
+    return /\.(md|mdc|txt)$/.test(name) || policy.names.includes(name) || policy.project_docs.includes(name);
+  }
+  function scoped(path, rootName, lines, explicit, allMd) {
+    const parts = [rootName.toLowerCase(), ...path.toLowerCase().split("/")];
+    const name = parts.pop();
+    return explicit || policy.names.includes(name) || name.endsWith(".mdc")
+      || (name === "copilot-instructions.md" && parts.at(-1) === ".github")
+      || parts.some(p => policy.directories.includes(p))
+      || (allMd && (name.endsWith(".md") || policy.project_docs.includes(name)))
+      || (name.endsWith(".md") && lines.some(line => rx.verified.test(line)));
+  }
+  function visibleLines(text) {
+    const original = text.replace(/^\uFEFF/, "").split(/\r\n|\r|\n/);
+    let fence = "", fenceDepth = 0, listIndent = 0;
+    const lines = original.map(line => {
+      const quote = /^(?: {0,3}>[ \t]?)+/.exec(line);
+      const depth = quote ? (quote[0].match(/>/g) || []).length : 0;
+      let body = quote ? line.slice(quote[0].length) : line;
+      if (depth < fenceDepth) fence = "";
+      if (fence) {
+        if (body.startsWith(" ".repeat(listIndent))) body = body.slice(listIndent);
+      } else {
+        const item = /^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])[ \t]+(?=[`~]{3})/.exec(body);
+        listIndent = item ? item[0].length : 0;
+        body = body.slice(listIndent);
+      }
+      const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(body);
+      if (fence) {
+        if (depth === fenceDepth && marker && marker[1].startsWith(fence) && !marker[2].trim()) fence = "";
+        return "";
+      }
+      if (marker && (marker[1][0] === "~" || !marker[2].includes("`"))) {
+        fence = marker[1];
+        fenceDepth = depth;
+        return "";
+      }
+      return line.replace(/(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)/g, " ");
+    });
+    return {original, lines};
+  }
+  function headingKey(title) {
+    return title.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(/\s+/).filter(Boolean);
+  }
+  function noteTitles(original, lines) {
+    const titles = new Map();
+    const frontEnd = lines[0].trim() === "---" ? lines.findIndex((line, i) => i > 0 && ["---","..."].includes(line.trim())) : -1;
+    lines.forEach((line, i) => {
+      if (!line.trim() || i <= frontEnd) return;
+      const atx = rx.heading.exec(original[i]);
+      let title;
+      if (atx) title = atx[1];
+      else if (i + 1 < lines.length && rx.setext.test(lines[i + 1]) && !/^(?: {4}|\t|\s*[-*+>#<]|\s*[0-9]+[.)]\s)/.test(line)) title = original[i].trim();
+      else if (rx.rule_title.test(line.trim())) title = original[i].trim();
+      else return;
+      const rule = rx.rule_title.exec(title);
+      titles.set(i + 1, rule ? rule[1] : title);
+    });
+    return titles;
+  }
+  function ttlFor(path, lines, title, fallback) {
+    const metadata = lines.join("\n");
+    const explicit = rx.ttl.exec(metadata);
+    if (explicit) return Number(explicit[1]);
+    const category = rx.category.exec(metadata);
+    const clues = category ? [category[1].toLowerCase()] : headingKey(path + " " + title);
+    for (const [days, names] of policy.categories) {
+      if (clues.some(word => names.includes(word))) return days;
+    }
+    return fallback;
+  }
+  function* linkDestinations(line) {
+    let end = 0;
+    for (const match of line.matchAll(globalRx("link"))) {
+      if (match.index < end) continue;
+      let i = match.index + match[0].length;
+      const angled = line[i] === "<";
+      if (angled) i++;
+      const start = i;
+      let depth = 0;
+      while (i < line.length) {
+        const char = line[i];
+        if (char === "\\" && i + 1 < line.length) { i += 2; continue; }
+        if (angled) {
+          if (char === ">") break;
+        } else if (char === "(") depth++;
+        else if (char === ")" && depth) depth--;
+        else if (char === ")" || /\s/.test(char)) break;
+        i++;
+      }
+      if (i === line.length || depth) continue;
+      const tail = line.slice(i + Number(angled));
+      const close = /^[ \t]*\)/.exec(tail) || rx.title.exec(tail);
+      if (close) {
+        end = i + Number(angled) + close[0].length;
+        yield line.slice(start, i).replace(/\\([\\()\[\] <>#])/g, "$1");
+      }
+    }
+  }
+  function relativeKey(path, target) {
+    const local = target.split(/[?#]/, 1)[0];
+    if (!local || /^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|[/\\])/.test(local)) return null;
+    const decoded = local.replace(/(?:%[0-9a-f]{2})+/gi, group =>
+      new TextDecoder().decode(Uint8Array.from(group.match(/[0-9a-f]{2}/gi), s => parseInt(s, 16)))
+    ).replaceAll("\\", "/");
+    if (decoded.startsWith("/") || decoded.includes("\0")) return false;
+    const parts = path.split("/").slice(0, -1);
+    for (const part of decoded.split("/")) {
+      if (part === "..") {
+        if (!parts.length) return false;
+        parts.pop();
+      } else if (part && part !== ".") parts.push(part);
+    }
+    return parts.join("/");
+  }
+  function dayNumber(value) {
+    if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value) || value.startsWith("0000")) return NaN;
+    const time = Date.parse(value + "T00:00:00Z");
+    return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value ? time / 86400000 : NaN;
+  }
+  function localDate() {
+    const now = new Date();
+    return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+  }
+  function comparePaths(a, b) {
+    // JavaScript's default UTF-16 ordering differs from Python for non-BMP names.
+    const left = a[Symbol.iterator](), right = b[Symbol.iterator]();
+    for (;;) {
+      const x = left.next(), y = right.next();
+      if (x.done || y.done) return Number(y.done) - Number(x.done);
+      const diff = x.value.codePointAt(0) - y.value.codePointAt(0);
+      if (diff) return diff;
+    }
+  }
+  function scanNote(note, original, lines, opt, headings, index) {
+    const issues = [];
+    const lang = Number(opt.lang === "zh");
+    const path = note.path;
+    function add(rule, severity, line, key, values = {}) {
+      issues.push({rule_id: rule, severity, file: path, line, title: policy.rules[rule].title[lang],
+        excerpt: Array.from(original[line - 1].trim()).slice(0, 180).join(""),
+        message: policy.messages[key][lang].replace(/\{(\w+)\}/g, (_, k) => String(values[k])),
+        fix: policy.rules[rule].fix[lang]});
+    }
+    const name = fileName(path), stem = name.replace(/\.[^.]*$/, "");
+    const parents = [opt.rootName.toLowerCase(), ...path.toLowerCase().split("/").slice(0, -1)];
+    const statusExempt = parents.some(p => policy.cold.includes(p)) || policy.status_docs.includes(stem);
+    const checkDate = opt.allMd || !policy.project_docs.includes(name);
+    const size = note.size ?? new TextEncoder().encode(note.text).length;
+    const limit = size > opt.hardBytes ? opt.hardBytes : opt.maxBytes;
+    if (size > limit) add("MH004", size > opt.hardBytes ? "error" : "warn", 1, "bytes",
+      {size, tokens: Math.ceil(size / 4), limit});
+    let strikes = 0, stubFound = false, hasDate = false;
+    const titles = noteTitles(original, lines);
+    const ttl = ttlFor(opt.rootName + "/" + path, lines, titles.values().next().value || "", opt.maxAge);
+    const today = dayNumber(opt.today);
+    lines.forEach((line, idx) => {
+      if (!line.trim()) return;
+      const n = idx + 1;
+      if (!statusExempt) {
+        if (rx.checkbox.test(line)) add("MH001", "error", n, "task");
+        else if (rx.status.test(line)) add("MH001", "warn", n, "status");
+      }
+      const heading = rx.heading.exec(line);
+      const label = (heading ? heading[1] : line).trim().replace(/^(?:>\s*|[-*+]\s+)/, "")
+        .replace(/^(\*\*|__)(.+?)\1/, "$2").replace(/^[ \t*#]+|[ \t*#]+$/g, "");
+      const count = (line.match(globalRx("strike")) || []).length;
+      if (!policy.logs.includes(stem)) {
+        if (rx.patch.test(label)) add("MH002", "warn", n, "patch");
+        else if (strikes < 2 && strikes + count >= 2) add("MH002", "warn", n, "strike");
+      }
+      strikes += count;
+      if (size < policy.defaults.stub_bytes && !stubFound && rx.stub.test(line)) {
+        add("MH003", "error", n, "stub");
+        stubFound = true;
+      }
+      if (checkDate) {
+        for (const marker of line.matchAll(globalRx("verified"))) {
+          hasDate = true;
+          const value = marker[1], age = today - dayNumber(value);
+          if (!Number.isFinite(age)) add("MH005", "warn", n, "invalid", {date: value});
+          else if (age > ttl) add("MH005", "warn", n, "expired", {date: value, age, ttl});
+          else if (age < 0) add("MH005", "warn", n, "future", {date: value});
+        }
+      }
+      if (opt.links !== "none") {
+        for (const target of linkDestinations(line)) {
+          const key = relativeKey(path, target);
+          if (key === false || (key !== null && !index.has(key))) {
+            add("MH006", "error", n, opt.links === "selection" ? "selection" : "link", {target});
+          }
+        }
+      }
+      if (titles.has(n)) {
+        const key = headingKey(titles.get(n)).join(" ");
+        if (key && headings.has(key)) {
+          const first = headings.get(key);
+          add("MH007", "warn", n, "heading", {source: first.path, line_ref: first.line});
+        } else if (key) headings.set(key, {path, line: n});
+      }
+    });
+    if (checkDate && !hasDate && opt.missingDate) add("MH005", "warn", 1, "missing");
+    return issues.sort((a, b) => a.line - b.line || comparePaths(a.rule_id, b.rule_id));
+  }
+  function scan(notes, index, options = {}) {
+    const d = policy.defaults;
+    const opt = {today: localDate(), rootName: "", lang: "en", links: "folder", explicit: false,
+      allMd: false, missingDate: true, maxAge: d.max_age, maxBytes: d.max_bytes, hardBytes: d.hard_bytes, ...options};
+    const headings = new Map(), findings = [];
+    let files = 0, errors = 0, warnings = 0, total = 0;
+    for (const note of [...notes].sort((a, b) => comparePaths(a.path, b.path))) {
+      const {original, lines} = visibleLines(note.text);
+      if (!scoped(note.path, opt.rootName, lines, opt.explicit, opt.allMd)) continue;
+      const issues = scanNote(note, original, lines, opt, headings, index);
+      const e = issues.filter(i => i.severity === "error").length, w = issues.length - e;
+      total += Math.max(0, 100 - d.error_cost * e - d.warn_cost * w);
+      errors += e; warnings += w; files++;
+      for (const issue of issues) findings.push(issue);
+    }
+    return {today: opt.today, files_scanned: files, score: files ? Math.round(total / files) : null,
+      errors, warnings, findings};
+  }
+  function summary(r, lang) {
+    if (!r.files_scanned) return lang === "zh" ? "没有匹配的笔记。可启用 --all-md 扫描 Markdown 知识库。"
+      : "No matching notes. Use --all-md to scan a Markdown vault.";
+    return lang === "zh"
+      ? "健康评分 " + r.score + "/100 · " + r.files_scanned + " 个文件 · " + r.errors + " 个错误 · " + r.warnings + " 个警告"
+      : "Hygiene Score " + r.score + "/100 · Files " + r.files_scanned + " · Errors " + r.errors + " · Warnings " + r.warnings;
+  }
+  function codeSpan(value) {
+    value = value.split(/\r\n|\r|\n/).join(" ");
+    const runs = value.match(/`+/g) || [];
+    const fence = "`".repeat(1 + runs.reduce((n, run) => Math.max(n, run.length), 0));
+    return fence + " " + value + " " + fence;
+  }
+  function markdown(report, lang) {
+    const zh = lang === "zh";
+    const lines = ["# " + (zh ? "记忆卫生检查报告" : "Memory hygiene report"), "", "<!-- Generated by memory-hygiene -->", "",
+      report.today, "", summary(report, lang), ""];
+    for (const f of report.findings) {
+      const severity = zh ? (f.severity === "error" ? "错误" : "警告") : f.severity;
+      lines.push("## " + f.rule_id + " · " + f.title + " (" + severity + ")", "",
+        codeSpan(f.file + ":" + f.line), "", codeSpan(f.message), "");
+      if (f.excerpt) lines.push("> " + codeSpan(f.excerpt), "");
+      lines.push(f.fix, "");
+    }
+    return lines.join("\n");
+  }
+  return {candidate, scoped, scan, markdown, summary, localDate};
+})();
+</script>
+<script id="file-input">
+"use strict";
+function pickedSelection(files) {
+  const records = Array.from(files, file => ({path: file.webkitRelativePath || file.name, read: () => Promise.resolve(file)}));
+  const nested = records.some(r => r.path.includes("/"));
+  const first = records[0]?.path.split("/")[0];
+  const rootName = nested && records.every(r => r.path.startsWith(first + "/")) ? first : "";
+  return {records, isFolder: nested, rootName};
+}
+async function droppedRecords(entries) {
+  const records = [];
+  async function walk(entry, path) {
+    if (entry.kind === "file" || entry.isFile) {
+      records.push({path, read: () => entry.getFile ? entry.getFile() : new Promise((ok, fail) => entry.file(ok, fail))});
+      return;
+    }
+    records.push({path, directory: true});
+    if (entry.kind === "directory") {
+      for await (const child of entry.values()) await walk(child, path + "/" + child.name);
+      return;
+    }
+    const reader = entry.createReader();
+    for (;;) {
+      const batch = await new Promise((ok, fail) => reader.readEntries(ok, fail));
+      if (!batch.length) break;
+      for (const child of batch) await walk(child, path + "/" + child.name);
+    }
+  }
+  for (const entry of entries) await walk(entry, entry.name);
+  return records;
+}
+async function droppedSelection(handlePromises, entries, loose) {
+  const handles = await Promise.all(handlePromises);
+  if (handles.length && handles.every(Boolean) && handles.some(h => h.kind === "directory")) {
+    try {
+      return {records: await droppedRecords(handles), isFolder: true, rootName: handles.length === 1 ? handles[0].name : ""};
+    } catch (error) {
+      if (!entries.some(e => e.isDirectory)) throw error;
+    }
+  }
+  if (entries.some(e => e.isDirectory)) {
+    return {records: await droppedRecords(entries), isFolder: true, rootName: entries.length === 1 ? entries[0].name : ""};
+  }
+  if (loose.records.length) return loose;
+  throw {key: "noDrop"};
+}
+</script>
+<script id="interface">
+"use strict";
+const $ = id => document.getElementById(id);
+const ui = {
+  workspace: ["Workspace", "工作区"], scanner: ["Scanner", "扫描器"], templateNav: ["4-rule template", "四条规则模板"],
+  title: ["Memory inspector", "记忆体检"], intro: ["Find stale facts, broken pointers and task updates in your AI instructions and notes.",
+    "检查 AI 指令与笔记中的过期事实、失效链接，以及混入长期记忆的任务进度。"],
+  privacy: ["100% Local Browser Processing · Zero Data Uploaded", "100% 本地浏览器运行 · 绝不上传任何笔记"],
+  input: ["Scan input", "扫描输入"], inputMode: ["Input mode", "输入方式"], filesTab: ["Files & folders", "文件与文件夹"],
+  pasteTab: ["Paste Markdown", "粘贴 Markdown"], demo: ["Load demo sample", "加载演示样例"],
+  drop: ["Drop a folder or memory files here", "将文件夹或记忆文件拖到这里"], folder: ["Choose folder", "选择文件夹"],
+  files: ["Choose files", "选择文件"], allMd: ["Scan all .md files", "扫描全部 Markdown"],
+  smart: ["Smart scope checks memory notes, instruction files and dated Markdown.", "智能范围扫描记忆笔记、指令文件和含核对日期的 Markdown。"],
+  vault: ["All Markdown is in scope, including project documentation.", "包含所有 Markdown 文件及常规项目文档。"],
+  score: ["Hygiene score", "健康评分"], scanned: ["Files scanned", "已扫描文件"], errors: ["Errors", "错误"], warnings: ["Warnings", "警告"],
+  scoreHelp: ["Average file score. Each file starts at 100. Errors cost 15 points and warnings cost 5.",
+    "取各文件的平均分。每个文件初始 100 分，每个错误扣 15 分，每个警告扣 5 分。"],
+  findings: ["Findings", "检查结果"], export: ["Export Markdown report", "导出 Markdown 报告"], filter: ["Filter by rule", "按规则筛选"],
+  more: ["Show more findings", "加载更多结果"], all: ["All", "全部"], error: ["Error", "错误"], warn: ["Warning", "警告"],
+  fix: ["Fix", "改进"], templateTitle: ["4-rule memory hygiene template", "四条记忆卫生规则模板"], close: ["Close", "关闭"],
+  copy: ["Copy template", "复制模板"], copied: ["Copied", "已复制"], manual: ["Text selected. Use your copy shortcut.", "已选中文本，请使用复制快捷键。"],
+  sample: ["Demo sample", "演示样例"], selection: ["Selected files", "所选文件"], single: ["Selected file", "所选文件"], paste: ["Pasted text", "粘贴的文本"],
+  pasteHint: ["Paste a note here. Findings update as you type.", "在这里粘贴笔记，输入时自动更新检查结果。"],
+  folderLinks: ["Relative links are checked against the folder tree.", "已在文件夹目录树内核对相对链接。"],
+  selectionLinks: ["Links use the selected filenames as one folder. Choose a folder to preserve nested paths.",
+    "按同一目录中的所选文件名核对链接。选择文件夹可保留子目录结构。"],
+  noLinks: ["Choose a folder or multiple files to check relative links.", "选择文件夹或多个文件即可检查相对链接。"],
+  noNotes: ["No matching notes. Enable “Scan all .md files” to check a Markdown vault.", "没有匹配的笔记。开启「扫描全部 Markdown」可检查整个知识库。"],
+  enter: ["Paste a memory note to see its findings.", "粘贴一篇记忆笔记即可查看检查结果。"],
+  clean: ["No findings. All applicable checks passed.", "未发现问题，所有适用检查均已通过。"],
+  noFilter: ["No findings for this rule.", "这条规则没有发现问题。"],
+  loading: ["Reading local files…", "正在读取本地文件…"], invalid: ["Cannot read this file as UTF-8", "无法按 UTF-8 读取此文件"],
+  collision: ["Duplicate filename. Choose the containing folder to keep both paths.", "出现同名文件。请选择所在文件夹，以保留各自路径。"],
+  failed: ["The selection could not be read. Try choosing it again.", "未能读取所选内容，请重新选择。"],
+  noDrop: ["This browser could not open the drop. Use Choose folder or Choose files.", "浏览器未能读取拖放内容，请使用「选择文件夹」或「选择文件」。"],
+  unsupported: ["This browser lacks folder selection. Choose individual files or paste Markdown.", "此浏览器不支持选择文件夹。可选择单个文件或粘贴 Markdown。"],
+  template: [
+    "# Long-term memory\n\n1. Separate status from knowledge. Put active tasks and milestones in a status note. Keep durable decisions here.\n2. Rewrite the original. Fold a correction into the current rule and keep history in the changelog.\n3. Keep one source per rule. Give each rule a specific heading. When moving a note, update incoming links and retire the stub.\n4. Verify facts against their source. Record the check date and TTL. Review temporary facts in 30 days, paths in 90 and preferences in 180.\n\n## <Rule or fact>\nDecision: <what applies and when>\nSource: <where to check>\nverified: YYYY-MM-DD\nttl: 90d",
+    "# 长期记忆\n\n1. 分开状态与知识。把当前任务和里程碑写进状态笔记，这里保存长期有效的决定。\n2. 在原处改写。把修正融入现行规则，变更历史另存到更新日志。\n3. 每条规则保留一处来源。给规则起具体的标题。移动笔记时更新引用，再移除旧的占位笔记。\n4. 回到来源核对事实。记录实际核对日期和有效期。临时事实 30 天、路径 90 天、偏好 180 天复核一次。\n\n## <规则或事实>\n决定：<适用的做法和条件>\n来源：<去哪里核对>\n核对日期：YYYY-MM-DD\n有效期：90天"
+  ]
+};
+let lang = (navigator.language || "en").toLowerCase().startsWith("zh") ? "zh" : "en";
+const t = key => ui[key][Number(lang === "zh")];
+const limits = {folder: false, loose: true, paste: true};
+let pane = "files", lastFiles, active, report, filter = "all", limit = 30;
+let generation = 0, pasteTimer, busy = false, notice = null;
+
+function indexPath(index, path) {
+  index.add(path);
+  let cut = path.lastIndexOf("/");
+  while (cut >= 0) {
+    path = path.slice(0, cut);
+    if (index.has(path)) break;
+    index.add(path);
+    cut = path.lastIndexOf("/");
+  }
+}
+function demoData() {
+  const today = engine.localDate();
+  const notes = [
+    {path: "AGENTS.md", text: "# Agent handbook\nverified: " + today +
+      "\n\n## Review policy\nKeep decisions with their source.\n- [ ] Get sign-off on the release checklist.\nSee [rollout steps](memory/rollout.md)."},
+    {path: "memory/release.md", text: "# 发布约定\n核对日期：2020-01-10\n类别：临时事实\n\n## Review policy\n每次发布保留复核记录。\n\n### 更新说明\n发布窗口待验收，周五确认。"},
+    {path: "memory/old-index.md", text: "# 旧发布入口\n已迁移至 [发布约定](release.md)。"},
+    {path: "rules/operations.md", text: "# Operational handoffs\nverified: " + today + "\n\n" +
+      ["Build", "Catalog", "Search", "Index", "Storage", "Export", "Intake", "Review", "Ingest", "Sync",
+        "Archive", "Preview", "Cache", "Queue", "Parser", "Release", "Restore", "Editor", "Import", "Backup",
+        "Desktop", "Mobile", "Audit", "Reports"].map(topic => "## " + topic + " handoff\n" +
+          "Record the owner and decision in the " + topic.toLowerCase() + " runbook. Link the source measurement alongside the agreed limit. " +
+          "If the limit changes, review the downstream assumptions with the maintainer.\n").join("\n")}
+  ];
+  const index = new Set([""]);
+  for (const note of notes) indexPath(index, note.path);
+  return {kind: "sample", rootName: "", notes, index, links: "folder"};
+}
+function pasteData() {
+  const text = $("paste").value;
+  return {kind: "paste", rootName: "", notes: text.trim() ? [{path: "pasted.md", text}] : [],
+    index: new Set(), links: "none"};
+}
+const scopeKey = kind => kind === "sample" || kind === "folder" ? "folder" : kind === "paste" ? "paste" : "loose";
+function redraw() {
+  const allMd = limits[scopeKey(active.kind)];
+  $("allMd").checked = allMd;
+  $("scopeHelp").textContent = t(allMd ? "vault" : "smart");
+  const source = active.kind === "folder" ? active.rootName || t("filesTab") : t(active.kind);
+  $("source").textContent = source;
+  report = engine.scan(active.notes, active.index, {lang, rootName: active.rootName, links: active.links,
+    explicit: ["paste", "single", "selection"].includes(active.kind), allMd});
+  $("scoreValue").textContent = report.score ?? "—";
+  $("gauge").style.setProperty("--progress", (report.score ?? 0) + "%");
+  $("fileCount").textContent = report.files_scanned;
+  $("errorCount").textContent = report.errors;
+  $("warnCount").textContent = report.warnings;
+  $("export").disabled = busy || !report.files_scanned;
+  $("linkNote").textContent = busy ? t("loading") :
+    t(active.links === "folder" ? "folderLinks" : active.links === "selection" ? "selectionLinks" : "noLinks");
+  $("live").textContent = busy ? t("loading") : (report.files_scanned ? engine.summary(report, lang) : t("noNotes"));
+  $("inputs").setAttribute("aria-busy", String(busy));
+  $("notice").hidden = !notice;
+  $("notice").textContent = notice ? t(notice.key) + (notice.path ? " · " + notice.path : "") : "";
+  drawFindings();
+}
+function element(tag, cls, content) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (content !== undefined) node.textContent = content;
+  return node;
+}
+function drawFindings() {
+  const focused = document.activeElement?.dataset.rule;
+  const filters = $("filters");
+  filters.replaceChildren();
+  for (const id of ["all", ...Object.keys(policy.rules)]) {
+    const btn = element("button", "pill", id === "all" ? t("all") + " · " + report.findings.length : id);
+    btn.type = "button"; btn.dataset.rule = id;
+    btn.setAttribute("aria-pressed", String(filter === id));
+    if (id !== "all") {
+      btn.title = id + " · " + policy.rules[id].title[Number(lang === "zh")];
+      btn.setAttribute("aria-label", btn.title);
+    }
+    btn.onclick = () => { filter = id; limit = 30; drawFindings(); };
+    filters.append(btn);
+    if (focused === id) btn.focus({preventScroll: true});
+  }
+  const items = filter === "all" ? report.findings : report.findings.filter(f => f.rule_id === filter);
+  const list = $("findings");
+  list.replaceChildren();
+  for (const f of items.slice(0, limit)) {
+    const card = element("article", "finding"), head = element("div", "finding-head");
+    head.append(element("span", "severity " + f.severity, t(f.severity)), element("span", "rule-id", f.rule_id),
+      element("h3", "", f.title), element("span", "location", f.file + ":" + f.line));
+    card.append(head, element("p", "message", f.message));
+    if (f.excerpt) card.append(element("pre", "excerpt", f.excerpt));
+    const fix = element("p", "fix");
+    fix.append(element("b", "", t("fix")), document.createTextNode(f.fix));
+    card.append(fix); list.append(card);
+  }
+  if (!items.length) {
+    const key = report.files_scanned ? (report.findings.length ? "noFilter" : "clean") : (pane === "paste" ? "enter" : "noNotes");
+    list.append(element("p", "empty", t(key)));
+  }
+  $("more").hidden = limit >= items.length;
+}
+function localize() {
+  document.documentElement.lang = lang;
+  document.title = t("title") + " · memory-hygiene";
+  for (const node of document.querySelectorAll("[data-t]")) node.textContent = t(node.dataset.t);
+  for (const node of document.querySelectorAll("[data-aria]")) node.setAttribute("aria-label", t(node.dataset.aria));
+  $("english").setAttribute("aria-pressed", String(lang === "en"));
+  $("chinese").setAttribute("aria-pressed", String(lang === "zh"));
+  $("templateText").value = t("template");
+  $("paste").placeholder = t("pasteHint");
+  $("copyStatus").textContent = "";
+  redraw();
+}
+function showPane(target) {
+  pane = target;
+  $("filePane").hidden = target !== "files"; $("pastePane").hidden = target !== "paste";
+  $("filesTab").setAttribute("aria-pressed", String(target === "files"));
+  $("pasteTab").setAttribute("aria-pressed", String(target === "paste"));
+}
+function present(data) {
+  clearTimeout(pasteTimer);
+  generation++; busy = false; notice = null; filter = "all"; limit = 30;
+  active = data;
+  if (data.kind !== "paste") lastFiles = data;
+  showPane(data.kind === "paste" ? "paste" : "files");
+  redraw();
+}
+async function loadFiles(selection) {
+  const turn = ++generation;
+  clearTimeout(pasteTimer);
+  busy = true; notice = null; redraw();
+  try {
+    const {records, isFolder, rootName} = await selection;
+    const index = new Set([""]), names = new Set(), notes = [];
+    const strip = rootName ? rootName.length + 1 : 0;
+    for (const item of records) {
+      if (turn !== generation) return;
+      const path = item.path.slice(strip);
+      if (!path) continue;
+      indexPath(index, path);
+      if (item.directory) continue;
+      if (names.has(path)) throw {key: "collision", path};
+      names.add(path);
+      if (!engine.candidate(path)) continue;
+      const dirs = [rootName, ...path.split("/").slice(0, -1)];
+      if (isFolder && dirs.some(p => policy.ignore.includes(p.toLowerCase()))) continue;
+      // Other .md files may opt in with metadata; all-md can be toggled after selection.
+      if (isFolder && !engine.scoped(path, rootName, [], false, true)) continue;
+      const file = await item.read();
+      const bytes = await file.arrayBuffer();
+      let text;
+      try { text = new TextDecoder("utf-8", {fatal: true, ignoreBOM: true}).decode(bytes); }
+      catch { throw {key: "invalid", path}; }
+      notes.push({path, text, size: file.size});
+    }
+    if (turn !== generation) return;
+    const kind = isFolder ? "folder" : names.size > 1 ? "selection" : "single";
+    present({kind, rootName, notes, index, links: isFolder ? "folder" : names.size > 1 ? "selection" : "none"});
+  } catch (error) {
+    if (turn !== generation) return;
+    busy = false; notice = error.key ? error : {key: "failed"};
+    redraw();
+  }
+}
+$("filesTab").onclick = () => present(lastFiles);
+$("pasteTab").onclick = () => { present(pasteData()); $("paste").focus(); };
+$("paste").addEventListener("input", () => {
+  clearTimeout(pasteTimer);
+  $("export").disabled = true;
+  pasteTimer = setTimeout(() => { active = pasteData(); redraw(); }, 200);
+});
+$("demo").onclick = () => present(demoData());
+$("chooseFiles").onclick = () => $("filePicker").click();
+$("chooseFolder").onclick = () => {
+  if ("webkitdirectory" in $("folderPicker")) $("folderPicker").click();
+  else { notice = {key: "unsupported"}; redraw(); }
+};
+$("filePicker").onchange = $("folderPicker").onchange = event => {
+  const selection = pickedSelection(event.target.files);
+  event.target.value = "";
+  if (selection.records.length) loadFiles(selection);
+};
+let dragDepth = 0;
+const fileDrag = event => Array.from(event.dataTransfer.types || []).includes("Files");
+window.addEventListener("dragover", event => { if (fileDrag(event)) event.preventDefault(); });
+window.addEventListener("drop", event => {
+  if (!fileDrag(event)) return;
+  event.preventDefault(); dragDepth = 0; $("inputs").classList.remove("dragging");
+  // Acquire entries/files during the drop event, before the drag data store closes.
+  const items = Array.from(event.dataTransfer.items || []).filter(i => i.kind === "file");
+  const handles = items.map(i => i.getAsFileSystemHandle?.().catch(() => null));
+  const entries = items.map(i => i.webkitGetAsEntry?.()).filter(Boolean);
+  loadFiles(droppedSelection(handles, entries, pickedSelection(event.dataTransfer.files)));
+});
+$("inputs").addEventListener("dragenter", event => { if (fileDrag(event)) { dragDepth++; $("inputs").classList.add("dragging"); } });
+$("inputs").addEventListener("dragleave", event => {
+  if (fileDrag(event) && --dragDepth <= 0) { dragDepth = 0; $("inputs").classList.remove("dragging"); }
+});
+$("allMd").onchange = event => { limits[scopeKey(active.kind)] = event.target.checked; filter = "all"; limit = 30; redraw(); };
+$("more").onclick = () => { limit += 30; drawFindings(); };
+$("english").onclick = () => { lang = "en"; localize(); };
+$("chinese").onclick = () => { lang = "zh"; localize(); };
+$("scannerNav").onclick = () => $(pane === "paste" ? "paste" : "chooseFolder").focus();
+$("templateOpen").onclick = () => { $("copyStatus").textContent = ""; $("templateDialog").showModal(); };
+$("closeDialog").onclick = () => $("templateDialog").close();
+$("copy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($("templateText").value);
+    $("copyStatus").textContent = t("copied");
+  } catch {
+    $("templateText").focus(); $("templateText").select();
+    let copied = false;
+    try { copied = document.execCommand("copy"); } catch { /* Keep the selection for manual copying. */ }
+    $("copyStatus").textContent = t(copied ? "copied" : "manual");
+  }
+};
+$("export").onclick = () => {
+  const url = URL.createObjectURL(new Blob([engine.markdown(report, lang)], {type: "text/markdown;charset=utf-8"}));
+  const link = document.createElement("a");
+  link.href = url; link.download = "memory-hygiene-" + report.today + ".md";
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+lastFiles = active = demoData();
+localize();
+</script>
+</body>
+</html>
