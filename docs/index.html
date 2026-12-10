@@ -189,6 +189,17 @@ dialog[open]::backdrop { opacity: 1; }
 @starting-style { dialog[open] { opacity: 0; transform: translateY(6px) scale(.97); } dialog[open]::backdrop { opacity: 0; } }
 .template-text { height: min(46vh,400px); min-height: 160px; margin-block: 16px; }
 .dialog-actions { justify-content: flex-end; }
+.guide-lead { margin: 12px 0 0; padding-bottom: 14px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 15px; line-height: 1.6; }
+.guide-steps { list-style: none; margin: 0; padding: 0; }
+.guide-steps li { display: grid; grid-template-columns: 38px minmax(0,1fr); gap: 4px 14px; padding: 15px 0; border-bottom: 1px solid var(--line); align-items: start; }
+.guide-num { font: 700 13px/1.6 var(--mono); color: var(--warn); letter-spacing: .04em; padding-top: 1px; }
+.guide-body { min-width: 0; }
+.guide-body h3 { font-size: 15px; font-weight: 700; line-height: 1.45; color: var(--ink); }
+.guide-body p { margin-top: 5px; font-size: 15px; line-height: 1.65; color: var(--muted); }
+.guide-paths { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.guide-paths code { font: 600 12px/1.4 var(--mono); color: var(--ink); background: var(--code); border: 1px solid var(--line); border-radius: 3px; padding: 2px 7px; }
+.guide-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 16px; }
+.guide-foot .help { margin: 0; flex: 1 1 220px; }
 .theme-transition,.theme-transition :where(body,.top,.panel,.mast,.kpi-strip > *,.input-section,.command-side,.filter-row,.signal-tile,.metric-cell,.results,.score-head,.input-cap,.gauge,.metrics div,.help,.source span,.segment,.btn,.section-head,.results-tools) { transition: color var(--dur-mid) var(--ease-standard),background-color var(--dur-mid) var(--ease-standard),border-color var(--dur-mid) var(--ease-standard); }
 .theme-transition .finding.in-view,.theme-transition .in-view :where(.finding-head,h3,.excerpt,.fix,.severity,.rule-id,.location) { transition: color var(--dur-mid) var(--ease-standard),background-color var(--dur-mid) var(--ease-standard),border-color var(--dur-mid) var(--ease-standard); }
 @media (max-width: 720px) {
@@ -375,6 +386,7 @@ html[lang=zh] .mast h1 { letter-spacing: .005em; }
     <nav class="nav" aria-label="Workspace" data-aria="workspace">
       <button type="button" class="current" aria-current="page" id="scannerNav" data-t="scanner">Scanner</button>
       <button type="button" id="templateOpen" data-t="templateNav">4-rule template</button>
+      <button type="button" id="guideOpen" data-t="guideNav">Quick guide</button>
     </nav>
     <div class="bar-right">
       <button type="button" id="themeToggle" class="theme-btn" aria-label="Toggle theme" title="Toggle light / dark theme">
@@ -465,6 +477,40 @@ html[lang=zh] .mast h1 { letter-spacing: .005em; }
     <button class="btn primary copy-btn" type="button" id="copy">
       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="8" width="11" height="13" rx="1.5"/><path d="M15 8V3H4v13h4"/></svg><span class="copy-label" data-t="copy">Copy template</span><span class="copy-confirm" data-t="copied" aria-hidden="true">Copied</span>
     </button>
+  </div>
+</dialog>
+<dialog id="guideDialog" aria-labelledby="guideTitle">
+  <div class="dialog-head"><h2 id="guideTitle" data-t="guideTitle">Quick guide</h2><button type="button" id="closeGuide" class="btn" data-t="close">Close</button></div>
+  <p class="guide-lead" data-t="guideLead">Inspect local AI instructions and memory notes in three steps, without uploading any files.</p>
+  <ol class="guide-steps">
+    <li>
+      <span class="guide-num" aria-hidden="true">01</span>
+      <div class="guide-body">
+        <h3 data-t="guideS1Title">Drop a folder or paste a note</h3>
+        <p data-t="guideS1Desc">Choose your project root, memory folder, or a single Markdown file. Smart scope checks instruction and memory notes only, so large repositories stay fast and everything runs 100% locally.</p>
+        <div class="guide-paths" aria-label="Common paths"><code>AGENTS.md</code><code>CLAUDE.md</code><code>.claude/</code><code>.cursor/</code><code>memory/</code></div>
+      </div>
+    </li>
+    <li>
+      <span class="guide-num" aria-hidden="true">02</span>
+      <div class="guide-body">
+        <h3 data-t="guideS2Title">Read the 7 rule channels</h3>
+        <p data-t="guideS2Desc">Each MH001–MH007 channel shows its hit count and severity lamp (red error, amber warning, green pass). Click any channel to filter findings to that rule.</p>
+      </div>
+    </li>
+    <li>
+      <span class="guide-num" aria-hidden="true">03</span>
+      <div class="guide-body">
+        <h3 data-t="guideS3Title">Copy the AI fix prompt and prevent drift</h3>
+        <p data-t="guideS3Desc">Click “Copy AI Fix Prompt” and paste it into Claude, Codex, Cursor, or your AI assistant to fix line by line. For missing dates only, use “Stamp Missing Dates”, and add the 4-rule template to keep notes clean.</p>
+      </div>
+    </li>
+  </ol>
+  <div class="guide-foot">
+    <p class="help" data-t="guideTip">Use “Load demo sample” anytime to restore the example workspace.</p>
+    <div class="dialog-actions">
+      <button type="button" id="guideToTemplate" class="btn primary" data-t="guideToTemplate">Open 4-rule template</button>
+    </div>
   </div>
 </dialog>
 <noscript>This scanner needs JavaScript. Enable it or run memory_lint.py locally. / 请启用 JavaScript 或在本机运行 memory_lint.py。</noscript>
@@ -1143,7 +1189,21 @@ const ui = {
   localOnly: ["LOCAL ONLY", "仅本地运行"], zeroBytes: ["0 B uploaded", "上传 0 B"],
   bankTitle: ["Rule channels", "规则通道"], bankHint: ["Counts show rule hits. Select a channel to filter.", "数字为命中次数，点选通道可筛选结果。"],
   channelPass: ["Pass", "通过"],
-  workspace: ["Workspace", "工作区"], scanner: ["Scanner", "扫描器"], templateNav: ["4-rule template", "四条规则模板"],
+  workspace: ["Workspace", "工作区"], scanner: ["Scanner", "扫描器"], templateNav: ["4-rule template", "四条规则模板"], guideNav: ["Quick guide", "使用说明"],
+  guideTitle: ["Quick guide", "使用说明"],
+  guideLead: ["Inspect local AI instructions and memory notes in three steps, without uploading any files.",
+    "三步给本地 AI 记忆与规则库做体检，全程在浏览器离线完成，不上传任何笔记。"],
+  guideS1Title: ["Drop a folder or paste a note", "拖入文件夹，或直接粘贴单篇笔记"],
+  guideS1Desc: ["Choose your project root, memory folder, or a single Markdown file. Smart scope checks instruction and memory notes only, so large repositories stay fast and everything runs 100% locally.",
+    "直接拖入项目根目录、AI 规则目录或单篇 Markdown 即可。默认「智能范围」只扫描记忆笔记、指令文件和含核对日期的文档，不怕拖大目录卡顿；要扫整个知识库再打开「扫描全部 Markdown」。"],
+  guideS2Title: ["Read the 7 rule channels", "看顶部七通道灯柱，直定位病灶"],
+  guideS2Desc: ["Each MH001–MH007 channel shows its hit count and severity lamp (red error, amber warning, green pass). Click any channel to filter findings to that rule.",
+    "顶部 MH001–MH007 通道直接标出命中次数与状态灯（红为错误、琥珀为警告、绿为通过）。点任意通道即可联动筛选下方明细，再点一次取消筛选。"],
+  guideS3Title: ["Copy the AI fix prompt and prevent drift", "复制修复指令交给 AI 改，并装上四条防蠢规则"],
+  guideS3Desc: ["Click “Copy AI Fix Prompt” and paste it into Claude, Codex, Cursor, or your AI assistant to fix line by line. For missing dates only, use “Stamp Missing Dates”, and add the 4-rule template to keep notes clean.",
+    "点「一键复制 AI 修复指令」，粘贴回 Claude / Codex / Cursor 等常用 AI 对话框即可让它按行修复；纯缺核对日期的笔记点「安全补齐核对日期」直接补戳。修完把「四条规则模板」放进长期规则文件，以后不再越用越蠢。"],
+  guideTip: ["Use “Load demo sample” anytime to restore the example workspace.", "想重新看演示效果，随时点「加载演示样例」即可恢复。"],
+  guideToTemplate: ["Open 4-rule template", "查看四条规则模板"],
   toLight: ["Switch to light theme", "切换到浅色主题"], toDark: ["Switch to dark theme", "切换到深色主题"],
   title: ["Memory inspector", "记忆体检"], intro: ["Find stale facts, broken pointers and task updates in your AI instructions and notes.",
     "检查 AI 指令与笔记中的过期事实、失效链接，以及混入长期记忆的任务进度。"],
@@ -1630,6 +1690,15 @@ $("closeDialog").onclick = () => $("templateDialog").close();
 $("templateDialog").addEventListener("close", () => {
   if (!$("templateDialog").open) resetCopy($("copy"), $("copyStatus"));
 });
+$("guideOpen").onclick = () => {
+  if (!$("guideDialog").open) $("guideDialog").showModal();
+};
+$("closeGuide").onclick = () => $("guideDialog").close();
+$("guideToTemplate").onclick = () => {
+  if ($("guideDialog").open) $("guideDialog").close();
+  resetCopy($("copy"), $("copyStatus"));
+  if (!$("templateDialog").open) $("templateDialog").showModal();
+};
 const copyAttempts = new WeakMap();
 function resetCopy(button, status) {
   clearTimeout(copyAttempts.get(button)?.timer);
