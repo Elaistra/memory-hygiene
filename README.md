@@ -8,9 +8,13 @@ Find the parts of an AI memory library that have stopped being reliable. A relea
 
 ## Run locally / 本地使用
 
-**Browser.** Open the HTML file directly in a modern browser. The scanner opens with a bilingual demo. Drop a folder, choose files, or paste a note to replace it. Filter by rule, copy the four-rule template in either language, or export the full Markdown report. Notes stay in browser memory for the session. [Offline app](docs/index.html)
+**Browser.** Open the HTML file directly in a modern browser. The scanner opens with a bilingual demo. Drop a folder, choose files, or paste a note to replace it. Copy the four-rule template in either language. Filter by rule, turn on **Errors only**, or combine both. The count shows how many findings are visible. The fix prompt and Markdown report include all findings, even those hidden by filters or pagination. Notes stay in browser memory for the session. [Offline app](docs/index.html)
 
-**浏览器。** 双击 HTML 即可使用。扫描代码仓库时保留默认智能范围，扫描 Obsidian 知识库时开启「扫描全部 Markdown」。粘贴或单独选文件时，默认开启此项。右上角可切换语言，顶部「四条规则模板」可一键复制。
+**浏览器。** 双击 HTML 即可使用。扫描代码仓库时保留默认智能范围，扫描 Obsidian 知识库时开启「检查文件夹里全部笔记（.md）」。粘贴或单独选文件时，默认开启此项。右上角可切换语言，顶部「防蠢规则模板」可一键复制。结果区的「只看错误」可以和规则筛选一起用。页面显示可见条数与总数，修复指令和导出的报告仍包含全部问题，包括筛选隐藏和尚未展开的结果。
+
+Selecting new files or editing pasted text clears the previous results immediately. Copy, download and date previews become available again once the current scan finishes and has applicable results. If a file cannot be read, check its encoding and select the files again.
+
+重新选文件或编辑粘贴的文字时，上一份结果和预览会立即清空。新扫描完成后，可用的复制、下载和补日期操作才会恢复。如果文件读取失败，请检查文件编码后重新选择。
 
 **CLI.** Python 3.10+ with the standard library. The single script can also be copied into another project. [CLI source](memory_lint.py)
 
@@ -116,5 +120,7 @@ python -m unittest discover -s tests -v
 ```
 
 Tests use `unittest` and run offline. They verify that the embedded browser policy matches the standalone CLI. With Node.js on PATH the suite compares reports, repair prompts and stamped previews from both engines in English and Chinese. [Test suite](tests/test_memory_lint.py)
+
+Set `CHROME_BIN` to a Chrome or Chromium executable to include the optional offline browser regression in the same command. It uses a temporary profile, synthetic notes and simulated copy/download actions. 设置 `CHROME_BIN` 为 Chrome 或 Chromium 可执行文件路径后，同一命令还会验证筛选、导入失败、切换来源和粘贴时的操作状态。该测试使用临时配置和模拟笔记，不读写系统剪贴板。
 
 Keep upkeep small. When a check flags a useful note, keep a tiny example and tune the rule against it. 遇到误报时，留一小段能复现的样例就够了。 MIT licensed. [License](LICENSE)
