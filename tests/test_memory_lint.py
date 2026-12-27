@@ -491,6 +491,21 @@ class MemoryLintTests(unittest.TestCase):
     def test_embedded_policy_matches_standalone_cli(self):
         self.assertEqual(json.loads(page_scripts()["policy"]), lint.POLICY)
 
+    @unittest.skipUnless(os.environ.get("CHROME_BIN"), "set CHROME_BIN for the optional browser UI test")
+    def test_browser_scan_actions_and_filters(self):
+        page = self.root / "scanner.html"
+        source = (ROOT / "docs/index.html").read_text(encoding="utf-8")
+        checks = (ROOT / "tests/browser_actions.js").read_text(encoding="utf-8")
+        page.write_text(source.replace("</body>", f"<script>{checks}</script></body>"), encoding="utf-8")
+        result = subprocess.run([
+            os.environ["CHROME_BIN"], "--headless", "--no-first-run", "--no-default-browser-check",
+            "--disable-extensions", "--disable-background-networking", "--disable-sync",
+            f"--user-data-dir={self.root / 'profile'}", "--virtual-time-budget=2000", "--dump-dom", page.as_uri(),
+        ], capture_output=True, encoding="utf-8", errors="replace", timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue('<body data-checks="passed">' in result.stdout,
+                        result.stdout[-600:] + result.stderr[-600:])
+
     @unittest.skipUnless(shutil.which("node"), "optional browser directory API test requires Node.js")
     def test_browser_folder_drop_handles_and_legacy_batches(self):
         runner = """

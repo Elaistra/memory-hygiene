@@ -146,6 +146,7 @@ h3 { font: 650 21px/1.38 var(--display); letter-spacing: -.025em; overflow-wrap:
 .results-summary .selection-note { margin-top: 4px; }
 .result-actions { gap: 6px; }
 .results-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; }
+.results-tools .scope { margin-inline-end: auto; font-size: 13px; }
 .filters { display: flex; flex-wrap: wrap; gap: 3px; min-width: 0; }
 .pill { border: 1px solid transparent; color: var(--muted); padding: 5px 8px; min-height: 28px; font: 600 12px/1.35 var(--mono); border-radius: var(--radius); }
 .pill:first-child { font-family: var(--sans); }
@@ -276,6 +277,7 @@ html[lang=zh] .mast h1 { letter-spacing: .005em; }
 .bank-head p { color: var(--muted); font-size: 15px; }
 #ruleStrip { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 5px; }
 .signal-tile { --signal: var(--led-ok); --status-ink: var(--ok); display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 2px 5px; min-width: 0; padding: 8px 10px 9px; position: relative; text-align: left; border: 1px solid var(--line); border-radius: 3px; background: var(--recess); }
+.signal-tile[data-state=idle] { --signal: var(--strong); --status-ink: var(--muted); }
 .signal-tile[data-state=warn] { --signal: var(--led-warn); --status-ink: var(--warn); }
 .signal-tile[data-state=error] { --signal: var(--led-error); --status-ink: var(--error); }
 .signal-tile:hover { border-color: var(--strong); }
@@ -452,13 +454,14 @@ html[lang=zh] .mast h1 { letter-spacing: .005em; }
         </section>
       </div><section class="results" aria-labelledby="resultsTitle">
     <div class="section-head">
-      <div class="results-summary"><h2 id="resultsTitle" data-t="findings">检查结果</h2><p class="selection-note" id="linkNote"></p></div>
+      <div class="results-summary"><h2 id="resultsTitle" data-t="findings">检查结果</h2><p class="selection-note" id="linkNote"></p>
+        <p class="selection-note" id="outputScope" role="status" hidden></p></div>
       <div class="result-actions">
-        <button type="button" id="copyPrompt" class="btn primary copy-btn" disabled>
+        <button type="button" id="copyPrompt" class="btn primary copy-btn" aria-describedby="outputScope" disabled>
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="8" width="11" height="13" rx="1.5"/><path d="M15 8V3H4v13h4"/></svg><span class="copy-label" data-t="copyPrompt">Copy AI Fix Prompt</span><span class="copy-confirm" data-t="copied" aria-hidden="true">Copied</span>
         </button>
         <button type="button" id="stampDates" class="btn" aria-expanded="false" aria-controls="datePanel" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15" rx="1.5"/><path d="M7 3v4m10-4v4M4 10h16m-12 5 2 2 5-4"/></svg><span data-t="stampDates">Stamp Missing Dates</span></button>
-        <button type="button" id="export" class="btn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span data-t="export">Export Markdown report</span></button>
+        <button type="button" id="export" class="btn" aria-describedby="outputScope" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span data-t="export">Export Markdown report</span></button>
       </div>
     </div>
     <p id="promptStatus" class="copy-feedback" role="status"></p>
@@ -469,6 +472,7 @@ html[lang=zh] .mast h1 { letter-spacing: .005em; }
       </div></div>
     </section>
     <div class="results-tools"><div id="filters" class="filters" role="group" aria-label="Filter by rule" data-aria="filter"></div>
+      <label class="scope" for="errorsOnly"><input type="checkbox" id="errorsOnly" aria-controls="findings" aria-describedby="outputScope"><span class="switch" aria-hidden="true"></span><span data-t="errorsOnly">Errors only</span></label>
       <details id="promptPreview" class="prompt-preview" hidden>
       <summary data-t="previewPrompt">Preview Fix Prompt</summary>
       <div class="reveal-clip"><textarea id="promptText" class="repair-text" readonly spellcheck="false" aria-label="Preview Fix Prompt" data-aria="previewPrompt"></textarea></div>
@@ -1218,8 +1222,8 @@ const ui = {
   guideS1Desc: ["Drop your project or notes folder (e.g. Cursor, Claude Code, Obsidian). No local folder because you use web ChatGPT / Claude? Switch to “Paste text directly” and paste your instructions or notes.",
     "用 Cursor / Claude Code / Obsidian 等本地工具，直接拖入文件夹或规则文件；只用网页版 ChatGPT / 豆包 / DeepSeek 没有文件夹？点「直接粘贴文字」，把你常发给 AI 的设定或笔记粘进去一样能查。"],
   guideS2Title: ["Read the 7 health checks", "看懂 7 个指标灯，知道错在哪"],
-  guideS2Desc: ["Red means issues that directly mislead AI (broken links, open tasks, redirect stubs); amber means drift risks (oversized notes, append-only patches, missing dates, duplicate titles). Click any card to filter.",
-    "红灯表示会直接误导 AI（比如失效链接、混进待办、废跳转页），黄灯表示容易让 AI 犯糊涂（笔记太长、乱打补丁、没标日期、规则撞车）。点任意灯柱即可只看该类问题，再点一次取消。"],
+  guideS2Desc: ["Red marks errors and amber marks warnings. Click a card to filter by rule. Turn on “Errors only” to hide warnings. The fix prompt and exported report always include every finding.",
+    "红灯表示严重问题，黄灯表示隐患。点任意指标按规则筛选，再点一次取消。打开「只看错误」可隐藏隐患。修复指令和导出的报告仍会包含本次扫描的全部问题。"],
   guideS3Title: ["Let AI fix them automatically", "一键让 AI 自己修好，不用手动苦改"],
   guideS3Desc: ["Click “Copy AI Fix Prompt” and paste it into your AI chat so it repairs each issue line by line. For missing dates only, use “Add missing dates”, and copy the 4-rule template to keep notes clean.",
     "点「一键复制 AI 修复指令」，粘贴回你常用的 AI 对话框，它就会照着体检单帮你逐条改干净；只缺核对日期的笔记点「补写核对日期」就能自动加上。修完顺手复制右下角的「防蠢规则模板」放进长期设定里。"],
@@ -1259,8 +1263,14 @@ const ui = {
   noNotes: ["No AI memory notes found here. Turn on “Check all .md notes” to scan everything.", "没找到常见 AI 记忆文件。打开「检查文件夹里全部笔记（.md）」即可检查整个目录。"],
   enter: ["Paste your AI notes or rules above to see the check results.", "把你的 AI 设定或笔记粘到上面，这里会立刻显示检查结果。"],
   clean: ["No findings. All applicable checks passed.", "未发现问题，所有适用检查均已通过。"],
-  noFilter: ["No findings for this rule.", "这条规则没有发现问题。"],
-  loading: ["Reading local files…", "正在读取本地文件…"], invalid: ["Cannot read this file as UTF-8", "无法按 UTF-8 读取此文件"],
+  errorsOnly: ["Errors only", "只看错误"],
+  outputScope: ["{shown} of {total} shown. The fix prompt and report include all findings.", "显示 {shown} / {total} 项。指令和报告包含全部问题。"],
+  noFilter: ["No findings match these filters.", "没有符合当前筛选条件的问题。"],
+  idle: ["No selection", "未选择文件"], unchecked: ["N/A", "未查"],
+  retry: ["Choose files or a folder to scan again, or paste a note.", "请重新选择文件或文件夹，也可以直接粘贴文字。"],
+  noMatches: ["No supported notes found. Choose a Markdown file or paste your note.", "未找到支持的笔记。请选择 Markdown 文件或直接粘贴文字。"],
+  loading: ["Reading local files…", "正在读取本地文件…"], editing: ["Checking pasted text…", "正在检查粘贴的文字…"],
+  invalid: ["Cannot read this file as UTF-8", "无法按 UTF-8 读取此文件"],
   collision: ["Duplicate filename. Choose the containing folder to keep both paths.", "出现同名文件。请选择所在文件夹，以保留各自路径。"],
   failed: ["The selection could not be read. Try choosing it again.", "未能读取所选内容，请重新选择。"],
   noDrop: ["This browser could not open the drop. Use Choose folder or Choose files.", "浏览器未能读取拖放内容，请使用「选择文件夹」或「选择文件」。"],
@@ -1324,7 +1334,7 @@ function updateMeters() {
   if (next.every((value, i) => value === meterTarget[i])) return;
   meterTarget = next;
   $("gauge").dataset.health = next[0] === null ? "empty" : next[0] >= 85 ? "healthy" : next[0] >= 60 ? "amber" : "rose";
-  if (reducedMotion.matches) { finishMeters(); return; }
+  if (!report.files_scanned || reducedMotion.matches) { finishMeters(); return; }
   cancelAnimationFrame(meterFrame);
   const from = meterValues, start = performance.now();
   function tick(time) {
@@ -1370,12 +1380,17 @@ function demoData() {
   for (const note of notes) indexPath(index, note.path);
   return {kind: "sample", rootName: "", notes, index, links: "folder"};
 }
-function pasteData() {
-  const text = $("paste").value;
+function pasteData(text = $("paste").value) {
   return {kind: "paste", rootName: "", notes: text.trim() ? [{path: "pasted.md", text}] : [],
     index: new Set(), links: "none"};
 }
-const scopeKey = kind => kind === "sample" || kind === "folder" ? "folder" : kind === "paste" ? "paste" : "loose";
+const scopeKey = kind => kind === "paste" ? "paste" : ["single", "selection"].includes(kind) ? "loose" : "folder";
+function emptyMessage() {
+  if (busy) return t(pane === "paste" ? "editing" : "loading");
+  if (active.kind === "idle") return t("retry");
+  if (pane === "paste") return t("enter");
+  return t(active.kind === "folder" && !$("allMd").checked ? "noNotes" : "noMatches");
+}
 function redraw() {
   const allMd = limits[scopeKey(active.kind)];
   $("allMd").checked = allMd;
@@ -1393,11 +1408,11 @@ function redraw() {
 function updateScanState() {
   $("export").disabled = busy || !report.files_scanned;
   updateRepairActions(!busy && report.findings.length > 0);
-  $("linkNote").textContent = t(active.links === "folder" ? "folderLinks" : active.links === "selection" ? "selectionLinks" : "noLinks");
-  $("live").textContent = busy ? t("loading") : (report.files_scanned ? engine.summary(report, lang) : t("noNotes"));
+  $("linkNote").textContent = report.files_scanned ? t(active.links === "folder" ? "folderLinks" : active.links === "selection" ? "selectionLinks" : "noLinks") : "";
+  $("live").textContent = report.files_scanned ? engine.summary(report, lang) : emptyMessage();
   $("inputs").setAttribute("aria-busy", String(busy));
   setReveal($("notice"), $("noticeText"), Boolean(notice));
-  if (notice) $("noticeText").textContent = t(notice.key) + (notice.path ? " · " + notice.path : "");
+  $("noticeText").textContent = notice ? t(notice.key) + (notice.path ? " · " + notice.path : "") : "";
 }
 function element(tag, cls, content) {
   const node = document.createElement(tag);
@@ -1406,7 +1421,7 @@ function element(tag, cls, content) {
   return node;
 }
 const missingDate = f => f.rule_id === "MH005" && f.reason === "missing";
-// Keep the outgoing content painted for the close transition, then release the old scan.
+// Ordinary closes animate. A change of input discards the previous preview immediately.
 const revealTimers = new WeakMap();
 function setReveal(panel, content, open) {
   if (panel.hidden === !open) return;
@@ -1422,14 +1437,15 @@ function updateRepairActions(available) {
   $("promptPreview").hidden = !available;
   if (!available) $("promptPreview").open = false;
   $("promptText").value = available && $("promptPreview").open ? engine.fixPrompt(report, lang) : "";
-  $("stampDates").hidden = !available || !report.findings.some(missingDate);
+  $("stampDates").disabled = $("stampDates").hidden = !available || !report.findings.some(missingDate);
   showDatePanel(!$("stampDates").hidden && !$("datePanel").hidden);
+  if ($("datePanel").hidden) $("dateFiles").replaceChildren();
 }
 function showDatePanel(open) {
   setReveal($("datePanel"), $("dateFiles"), open);
   $("stampDates").setAttribute("aria-expanded", String(open));
   if (!open) return;
-  const list = $("dateFiles");
+  const list = $("dateFiles"), current = report;
   const fragment = document.createDocumentFragment();
   const notes = new Map(active.notes.map(note => [note.path, note]));
   for (const finding of report.findings.filter(missingDate)) {
@@ -1443,8 +1459,12 @@ function showDatePanel(open) {
     const status = element("span", "copy-feedback"), actions = element("div", "result-actions");
     status.setAttribute("role", "status");
     copy.type = download.type = "button";
-    copy.onclick = () => copyText(stamped, field, status, copy);
-    download.onclick = () => downloadMarkdown(stamped, note.path.split("/").pop().replace(/\.md$/i, "") + ".stamped.md");
+    // Closing panels may still be painted during the transition.
+    const valid = () => !busy && current === report && !$("datePanel").hidden && field.isConnected;
+    copy.onclick = () => { if (valid()) return copyText(stamped, field, status, copy); };
+    download.onclick = () => {
+      if (valid()) downloadMarkdown(stamped, note.path.split("/").pop().replace(/\.md$/i, "") + ".stamped.md");
+    };
     actions.append(copy, download, status);
     fragment.append(element("h3", "", note.path), field, actions);
   }
@@ -1504,9 +1524,9 @@ function drawRuleStrip() {
     const peak = Math.max(1, ...Array.from(channels.values(), channel => channel.hits));
     const languageIndex = Number(lang === "zh");
     for (const [id, channel] of channels) {
-      const state = channel.errors ? "error" : channel.hits ? "warn" : "pass";
+      const state = !report.files_scanned ? "idle" : channel.errors ? "error" : channel.hits ? "warn" : "pass";
       const fullTitle = policy.rules[id].title[languageIndex];
-      const status = t(state === "pass" ? "channelPass" : state);
+      const status = t(state === "idle" ? "unchecked" : state === "pass" ? "channelPass" : state);
       channel.button.dataset.state = state;
       channel.button.style.setProperty("--signal-level", String(channel.hits ? channel.hits / peak : 1 / 8));
       channel.state.textContent = status;
@@ -1545,8 +1565,13 @@ function drawFindings() {
   for (const button of filterButtons) {
     button.setAttribute("aria-pressed", String(filter === button.dataset.rule));
   }
-  const items = filter === "all" ? report.findings : report.findings.filter(f => f.rule_id === filter);
+  const errorsOnly = $("errorsOnly").checked;
+  const items = filter === "all" && !errorsOnly ? report.findings : report.findings.filter(f =>
+    (filter === "all" || f.rule_id === filter) && (!errorsOnly || f.severity === "error"));
   const visible = new Set(items.slice(0, limit)), list = $("findings");
+  const total = report.findings.length;
+  $("outputScope").hidden = !total;
+  $("outputScope").textContent = total ? t("outputScope").replace("{shown}", visible.size).replace("{total}", total) : "";
   for (const [f, card] of visibleCards) {
     if (!visible.has(f)) {
       cardObserver?.unobserve(card);
@@ -1574,8 +1599,8 @@ function drawFindings() {
     additions.append(card);
   }
   if (!visible.size) {
-    const key = report.files_scanned ? (report.findings.length ? "noFilter" : "clean") : (pane === "paste" ? "enter" : "noNotes");
-    additions.append(element("p", "empty", t(key)));
+    const message = report.files_scanned ? t(total ? "noFilter" : "clean") : emptyMessage();
+    additions.append(element("p", "empty", message));
   }
   list.append(additions);
   $("more").hidden = limit >= items.length;
@@ -1610,9 +1635,10 @@ function showPane(target) {
   $("pasteTab").setAttribute("aria-pressed", String(target === "paste"));
   alignSegments();
 }
-function present(data) {
+function present(data, {loading = false, error = null} = {}) {
   clearTimeout(pasteTimer);
-  generation++; busy = false; notice = null; filter = "all"; limit = 30;
+  generation++; busy = loading; notice = error; filter = "all"; limit = 30;
+  $("errorsOnly").checked = false;
   active = data;
   showDatePanel(false);
   $("promptPreview").open = false;
@@ -1620,10 +1646,13 @@ function present(data) {
   showPane(data.kind === "paste" ? "paste" : "files");
   redraw();
 }
+function clearSelection(error = null) {
+  present({kind: "idle", rootName: "", notes: [], index: new Set(), links: "none"}, {loading: !error, error});
+}
 async function loadFiles(selection) {
-  const turn = ++generation;
-  clearTimeout(pasteTimer);
-  busy = true; notice = null; updateScanState();
+  // Invalidate both the visible report and the files tab before the first await.
+  clearSelection();
+  const turn = generation;
   try {
     const {records, isFolder, rootName} = await selection;
     const index = new Set([""]), names = new Set(), notes = [];
@@ -1653,8 +1682,7 @@ async function loadFiles(selection) {
     present({kind, rootName, notes, index, links: isFolder ? "folder" : names.size > 1 ? "selection" : "none"});
   } catch (error) {
     if (turn !== generation) return;
-    busy = false; notice = error.key ? error : {key: "failed"};
-    updateScanState();
+    clearSelection(error?.key ? error : {key: "failed"});
   }
 }
 $("filesTab").onclick = () => { if (pane === "files" && active === lastFiles) return; present(lastFiles); };
@@ -1663,10 +1691,16 @@ $("pasteTab").onclick = () => {
   present(pasteData()); $("paste").focus({preventScroll: true});
 };
 $("paste").addEventListener("input", () => {
+  if (pane !== "paste") return;
   clearTimeout(pasteTimer);
-  if (busy) { generation++; busy = false; $("inputs").setAttribute("aria-busy", "false"); }
-  if (notice) { notice = null; setReveal($("notice"), $("noticeText"), false); }
+  // Debounce the scan, never the invalidation of the preceding text.
+  if (!busy) {
+    generation++; busy = true; notice = null;
+    active = pasteData("");
+    redraw();
+  }
   pasteTimer = setTimeout(() => {
+    busy = false;
     active = pasteData();
     redraw();
   }, 180);
@@ -1675,7 +1709,7 @@ $("demo").onclick = () => present(demoData());
 $("chooseFiles").onclick = () => $("filePicker").click();
 $("chooseFolder").onclick = () => {
   if ("webkitdirectory" in $("folderPicker")) $("folderPicker").click();
-  else { notice = {key: "unsupported"}; redraw(); }
+  else clearSelection({key: "unsupported"});
 };
 $("filePicker").onchange = $("folderPicker").onchange = event => {
   const selection = pickedSelection(event.target.files);
@@ -1704,6 +1738,7 @@ $("inputs").addEventListener("dragleave", () => {
   if (dragDepth && --dragDepth === 0) clearDrag();
 });
 $("allMd").onchange = event => { limits[scopeKey(active.kind)] = event.target.checked; filter = "all"; limit = 30; redraw(); };
+$("errorsOnly").onchange = () => { limit = 30; drawFindings(); };
 $("more").onclick = () => { limit += 30; drawFindings(); };
 $("english").onclick = () => { if (lang === "en") return; lang = "en"; localize(); };
 $("chinese").onclick = () => { if (lang === "zh") return; lang = "zh"; localize(); };
@@ -1761,9 +1796,10 @@ function downloadMarkdown(text, name) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 $("promptPreview").ontoggle = () => {
-  if ($("promptPreview").open) $("promptText").value = engine.fixPrompt(report, lang);
+  if ($("promptPreview").open && !$("promptPreview").hidden) $("promptText").value = engine.fixPrompt(report, lang);
 };
 $("copyPrompt").onclick = () => {
+  if ($("copyPrompt").disabled) return;
   const prompt = engine.fixPrompt(report, lang);
   return copyText(prompt, $("promptText"), $("promptStatus"), $("copyPrompt"), () => {
     $("promptText").value = prompt; $("promptPreview").open = true;
@@ -1771,7 +1807,9 @@ $("copyPrompt").onclick = () => {
 };
 $("stampDates").onclick = () => showDatePanel($("datePanel").hidden);
 $("copy").onclick = () => copyText($("templateText").value, $("templateText"), $("copyStatus"), $("copy"), null, false);
-$("export").onclick = () => downloadMarkdown(engine.markdown(report, lang), "memory-hygiene-" + report.today + ".md");
+$("export").onclick = () => {
+  if (!$("export").disabled) downloadMarkdown(engine.markdown(report, lang), "memory-hygiene-" + report.today + ".md");
+};
 const root = document.documentElement;
 function labelTheme() {
   const label = t(root.dataset.theme === "dark" ? "toLight" : "toDark");
