@@ -481,6 +481,26 @@ class MemoryLintTests(unittest.TestCase):
             self.assertEqual(result.returncode, 1, result.stderr)
             self.assertIn("MH001", result.stdout)
 
+    @unittest.skipUnless(os.name == "nt", "Windows drop launcher")
+    def test_windows_drop_shows_results_and_keeps_exit_code(self):
+        launcher = ROOT / "memory_lint_drop.cmd"
+        note = self.put("中文 & 备份^!/AGENTS.md", "- [ ] Ship the change")
+        env = {**os.environ, "MEMORY_LINT_PYTHON": sys.executable}
+        for args, expected in [([], 2), ([note], 1)]:
+            result = subprocess.run([launcher, *args], input=b"\r\n", capture_output=True,
+                                    cwd=self.root, env=env, timeout=20)
+            self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+            self.assertIn(f"Exit code {expected}".encode(), result.stdout)
+            if args:
+                self.assertIn(b"MH001", result.stdout)
+        self.assertEqual(note.read_bytes(), b"- [ ] Ship the change")
+        detached = self.root / launcher.name
+        shutil.copyfile(launcher, detached)
+        result = subprocess.run([detached, note], input=b"\r\n", capture_output=True,
+                                cwd=self.root, env=env, timeout=20)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn(b"shortcut", result.stdout)
+
     def test_score_floor_and_equal_file_weight(self):
         self.put("AGENTS.md", MARKER + "- [ ] ship\n" * 10)
         self.put("GEMINI.md", MARKER)

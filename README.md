@@ -30,7 +30,11 @@ Use fresh output paths for reports and fix prompts. The CLI refuses to overwrite
 
 导出报告和修复指令时请选新路径。即使笔记不在扫描范围内，命令行也会在补日期前拦下会覆盖笔记的导出。工具生成的 Markdown 报告和修复指令可原地更新。
 
-On Windows, drop a file or directory on `memory_lint.cmd` or call it from a terminal with the same arguments. The wrapper checks `py -3` and then `python` on PATH. Set `MEMORY_LINT_PYTHON` to a Python executable to select it explicitly. [Windows launcher](memory_lint.cmd)
+On Windows, drag a note or folder onto [memory_lint_drop.cmd](memory_lint_drop.cmd) to keep the results visible until you press a key. For a terminal or hook, use [memory_lint.cmd](memory_lint.cmd) with the same arguments. It returns immediately after the scan. Both launchers check `py -3` and then `python` on PATH. Set `MEMORY_LINT_PYTHON` to choose an interpreter.
+
+Windows 下把一份笔记或一个文件夹拖到 `memory_lint_drop.cmd`，看完结果按任意键关闭。终端和自动化脚本继续用 `memory_lint.cmd`，不会停下等按键。两个启动器和 `memory_lint.py` 请放在同一目录。
+
+For literal paths containing `%NAME%`, run Python directly in PowerShell to avoid `cmd.exe` expanding environment variables. 路径含 `%NAME%` 这类成对的百分号时，请在 PowerShell 中直接运行 `python .\memory_lint.py '.\%NAME%\AGENTS.md'`。
 
 ## v1.1 fixes / 扫描后修复
 
