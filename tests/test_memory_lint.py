@@ -359,6 +359,18 @@ class MemoryLintTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertEqual(path.read_text("utf-8"), MARKER + "# Decisions")
 
+    def test_exports_protect_notes_outside_smart_scope_before_stamping(self):
+        source = self.put("AGENTS.md", "# Keep unchanged")
+        for flag, name in (("--out", "README.md"), ("--json", "docs/notes.txt"),
+                           ("--fix-prompt", "archive/old.md")):
+            with self.subTest(flag=flag, name=name):
+                note = self.put(name, "# Original")
+                result = self.cli(".", "--fix-dates", flag, note)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn(name.split("/")[-1], result.stderr)
+                self.assertEqual(note.read_bytes(), b"# Original")
+                self.assertEqual(source.read_bytes(), b"# Keep unchanged")
+
     def test_fix_prompt_cli_exports_groups_and_reuses_output(self):
         self.put("AGENTS.md", "# Rules\n- [ ] Read the source\n## Changelog\n")
         self.put("rules/other.md", "# Rules\nSee [source](absent.md)\n")

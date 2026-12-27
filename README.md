@@ -22,6 +22,10 @@ python memory_lint.py ./rules --max-bytes 6000 --hard-bytes 18000 --max-age 60
 python memory_lint.py . --ignore-dir archive,cold,.git,node_modules,vendor --no-missing-date
 ```
 
+Use fresh output paths for reports and fix prompts. The CLI refuses to overwrite existing note files, even outside smart scope or in ignored folders. Previously generated Markdown reports and prompts can be refreshed in place.
+
+导出报告和修复指令时请选新路径。即使笔记不在扫描范围内，命令行也会在补日期前拦下会覆盖笔记的导出。工具生成的 Markdown 报告和修复指令可原地更新。
+
 On Windows, drop a file or directory on `memory_lint.cmd` or call it from a terminal with the same arguments. The wrapper checks `py -3` and then `python` on PATH. Set `MEMORY_LINT_PYTHON` to a Python executable to select it explicitly. [Windows launcher](memory_lint.cmd)
 
 ## v1.1 fixes / 扫描后修复
