@@ -414,6 +414,10 @@ def is_link(path):
     return path.is_symlink() or bool(getattr(path.lstat(), "st_file_attributes", 0) & 0x400)
 
 
+def generated_export(lines):
+    return lines[1:3] == ["", REPORT_STAMP] and lines[0] in GENERATED_TITLES
+
+
 def scan(input_path, options, *, root=None, excluded=(), missing_dates=None):
     path = Path(input_path).resolve(strict=True)
     direct = path.is_file()
@@ -431,6 +435,13 @@ def scan(input_path, options, *, root=None, excluded=(), missing_dates=None):
     excluded = {Path(p).resolve() for p in excluded}
     if path in excluded:
         raise ValueError("report paths must differ from the input path")
+    # Smart scope and ignored directories can hide existing notes from the source list.
+    for destination in excluded:
+        if candidate(destination.name) and destination.is_file():
+            with destination.open(encoding="utf-8-sig", errors="replace") as stream:
+                header = [stream.readline(128).rstrip("\n") for _ in range(3)]
+            if not generated_export(header):
+                raise ValueError(f"would overwrite an existing note: {destination}; choose a new output path")
     if direct and not candidate(path.name):
         raise ValueError("expected a Markdown, text or supported instruction file")
     if direct:
@@ -474,7 +485,7 @@ def scan(input_path, options, *, root=None, excluded=(), missing_dates=None):
         except UnicodeDecodeError as exc:
             raise ValueError(f"{relative}: invalid UTF-8 at byte {exc.start}") from exc
         original, lines = visible_lines(text)
-        if not direct and original[1:3] == ["", REPORT_STAMP] and original[0] in GENERATED_TITLES:
+        if not direct and generated_export(original):
             continue
         if not known and not scoped(relative, root.name, lines, direct, options.all_md):
             continue
